@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>https://produzionilibere.blogspot.com - Tunnel</title>
+<style>
+  html, body { margin:0; height:100%; background:#02030a; overflow:hidden;
+    font-family:'Courier New', monospace; color:#7ffcff; }
+  canvas { display:block; }
+  #hud { position:fixed; top:14px; left:18px; letter-spacing:3px; font-size:13px;
+    text-shadow:0 0 8px #00e5ff; pointer-events:none; }
+  #hud b { color:#ff2a2a; text-shadow:0 0 8px #ff2a2a; }
+  #hint { position:fixed; bottom:16px; width:100%; text-align:center; font-size:12px;
+    opacity:.7; letter-spacing:2px; pointer-events:none; }
+  #reader { position:fixed; inset:0; display:none; align-items:center; justify-content:center;
+    background:rgba(0,0,0,.72); z-index:10; }
+  #card { position:relative; width:min(760px,92vw); max-height:84vh; overflow:auto;
+    background:#070a14; border:1px solid #00e5ff; box-shadow:0 0 30px #00e5ff55, inset 0 0 30px #ff2a2a22;
+    padding:26px 30px; color:#cfeff5; line-height:1.6; }
+  #card h2 { margin-top:0; color:#ff3b3b; text-shadow:0 0 10px #ff2a2a; letter-spacing:2px; }
+  #card img { max-width:100%; height:auto; }
+  #card a { color:#00e5ff; }
+  #close { position:absolute; top:8px; right:14px; cursor:pointer; color:#ff2a2a; font-size:22px; }
+</style>
+</head>
+<body>
+<div id="hud">SKYNET // <b>ARCHIVIO</b> <span id="depth"></span></div>
+<div id="hint">SCORRI PER AVANZARE NEL TUNNEL · CLICCA UN PANNELLO PER LEGGERE</div>
+<div id="reader"><div id="card"><span id="close">✕</span><div id="content"></div></div></div>
+
+<script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+<script>
+// ====== CONFIGURAZIONE ======
+const BLOG_URL = 'https://produzionilibere.blogspot.com'; // <-- CAMBIA QUESTA RIGA
+const MAX_POSTS = 60;
+const SPACING = 7;       // distanza tra una coppia di pannelli e la successiva
+const TUNNEL_W = 9;      // larghezza del tunnel
+const TUNNEL_H = 6;      // altezza del tunnel
+
+// ====== SCENA ======
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x02030a);
+scene.fog = new THREE.FogExp2(0x02030a, 0.045);
+
+const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.1, 400);
+camera.position.set(0, 0, 0);
+
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.AmbientLight(0x223344, 1.2));
+const headLight = new THREE.PointLight(0x00e5ff, 2.2, 28);
+scene.add(headLight);
+
+// ====== TUNNEL ======
+let tunnelLength = 200;
+const tunnelGroup = new THREE.Group();
+scene.add(tunnelGroup);
+
+function buildTunnel(length) {
+  tunnelGroup.clear();
+  const metal = new THREE.MeshStandardMaterial({ color:0x0b0f1a, metalness:.9, roughness:.45 });
+  const w = TUNNEL_W/2, h = TUNNEL_H/2;
+  const walls = [
+    { pos:[-w,0,-length/2], rot:[0,Math.PI/2,0], size:[length,TUNNEL_H] },
+    { pos:[ w,0,-length/2], rot:[0,-Math.PI/2,0], size:[length,TUNNEL_H] },
+    { pos:[0, h,-length/2], rot:[Math.PI/2,0,0], size:[TUNNEL_W,length] },
+    { pos:[0,-h,-length/2], rot:[-Math.PI/2,0,0], size:[TUNNEL_W,length] },
+  ];
+  walls.forEach(d => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(d.size[0], d.size[1]), metal);
+    m.position.set(...d.pos); m.rotation.set(...d.rot);
+    tunnelGroup.add(m);
+  });
+  // linee al neon lungo il tunnel
+  const neon = (x,y,color) => {
+    const g = new THREE.BoxGeometry(0.06, 0.06, length);
+    const mat = new THREE.MeshBasicMaterial({ color });
+    const b = new THREE.Mesh(g, mat); b.position.set(x,y,-length/2); tunnelGroup.add(b);
+  };
+  neon(-w+0.05,-h+0.05,0xff2a2a); neon(w-0.05,-h+0.05,0xff2a2a);
+  neon(-w+0.05, h-0.05,0x00e5ff); neon(w-0.05, h-0.05,0x00e5ff);
+  // anelli strutturali
+  for (let z = -4; z > -length; z -= 8) {
+    const ring = new THREE.Mesh(
+      new THREE.BoxGeometry(TUNNEL_W, TUNNEL_H, 0.12),
+      new THREE.MeshBasicMaterial({ color: (Math.round(-z/8)%2) ? 0x00e5ff : 0xff2a2a, wireframe:true, transparent:true, opacity:.28 })
+    );
+    ring.position.z = z; tunnelGroup.add(ring);
+  }
+}
+
+// ====== PANNELLI DEI POST ======
+const panels = [];
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+
+function wrapText(ctx, text, x, y, maxW, lineH, maxLines) {
+  const words = text.split(' '); let line = ''; let lines = 0;
+  for (let i = 0; i < words.length; i++) {
+    const test = line + words[i] + ' ';
+    if (ctx.measureText(test).width > maxW && line) {
+      ctx.fillText(line, x, y); y += lineH; line = words[i] + ' '; lines++;
+      if (lines >= maxLines - 1) { ctx.fillText(line.trim() + '…', x, y); return; }
+    } else line = test;
+  }
+  ctx.fillText(line, x, y);
+}
+
+function makePanelTexture(post, index, img) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 640;
+  const ctx = c.getContext('2d');
+  const accent = index % 2 ? '#ff2a2a' : '#00e5ff';
+  ctx.fillStyle = '#060912'; ctx.fillRect(0,0,512,640);
+  if (img) {
+    ctx.globalAlpha = .55;
+    const r = Math.max(512/img.width, 300/img.height);
+    ctx.drawImage(img, (512-img.width*r)/2, (300-img.height*r)/2, img.width*r, img.height*r);
+    ctx.globalAlpha = 1;
+    const g = ctx.createLinearGradient(0,150,0,300);
+    g.addColorStop(0,'rgba(6,9,18,0)'); g.addColorStop(1,'rgba(6,9,18,1)');
+    ctx.fillStyle = g; ctx.fillRect(0,0,512,300);
+  }
+  ctx.strokeStyle = accent; ctx.lineWidth = 4; ctx.strokeRect(8,8,496,624);
+  ctx.lineWidth = 1; ctx.strokeRect(18,18,476,604);
+  ctx.fillStyle = accent; ctx.font = '18px Courier New';
+  ctx.fillText('FILE ' + String(index+1).padStart(3,'0') + '  //  ' + post.date, 30, 50);
+  ctx.font = 'bold 34px Courier New'; ctx.shadowColor = accent; ctx.shadowBlur = 12;
+  ctx.fillStyle = '#ffffff';
+  wrapText(ctx, post.title.toUpperCase(), 30, 350, 450, 42, 4);
+  ctx.shadowBlur = 0; ctx.font = '20px Courier New'; ctx.fillStyle = '#9fc8d0';
+  wrapText(ctx, post.excerpt, 30, 500, 450, 28, 4);
+  const tex = new THREE.CanvasTexture(c); tex.anisotropy = 4; return tex;
+}
+
+function addPanel(post, index) {
+  const side = index % 2 === 0 ? -1 : 1;
+  const z = -12 - Math.floor(index/2) * SPACING;
+  const geo = new THREE.PlaneGeometry(3.4, 4.25);
+  const mat = new THREE.MeshBasicMaterial({ map: makePanelTexture(post, index, null) });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(side * (TUNNEL_W/2 - 0.08), 0, z);
+  mesh.rotation.y = -side * Math.PI/2;
+  mesh.userData = { post, index };
+  scene.add(mesh); panels.push(mesh);
+  // cornice luminosa
+  const frame = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 4.45),
+    new THREE.MeshBasicMaterial({ color: index%2 ? 0xff2a2a : 0x00e5ff, transparent:true, opacity:.18 }));
+  frame.position.copy(mesh.position); frame.rotation.copy(mesh.rotation);
+  frame.position.x -= side * 0.02; scene.add(frame);
+  // carica la miniatura, se esiste
+  if (post.image) {
+    const im = new Image(); im.crossOrigin = 'anonymous';
+    im.onload = () => { mat.map = makePanelTexture(post, index, im); mat.needsUpdate = true; };
+    im.src = post.image;
+  }
+}
+
+// ====== CARICAMENTO POST DA BLOGGER ======
+function loadPosts() {
+  return new Promise((resolve) => {
+    const cb = 'bloggerCb' + Date.now();
+    window[cb] = (data) => {
+      const entries = (data.feed && data.feed.entry) || [];
+      resolve(entries.map(e => {
+        const html = e.content ? e.content.$t : (e.summary ? e.summary.$t : '');
+        const div = document.createElement('div'); div.innerHTML = html;
+        const text = (div.textContent || '').replace(/\s+/g,' ').trim();
+        const link = (e.link.find(l => l.rel === 'alternate') || {}).href || '#';
+        const d = new Date(e.published.$t);
+        const imgEl = div.querySelector('img');
+        return {
+          title: e.title.$t || 'Senza titolo',
+          html, link,
+          excerpt: text.slice(0, 140) + (text.length > 140 ? '…' : ''),
+          date: d.toLocaleDateString('it-IT'),
+          image: imgEl ? imgEl.src : null
+        };
+      }));
+    };
+    const s = document.createElement('script');
+    s.src = BLOG_URL + '/feeds/posts/default?alt=json-in-script&max-results=' + MAX_POSTS + '&callback=' + cb;
+    s.onerror = () => resolve([]);
+    document.body.appendChild(s);
+  });
+}
+
+// ====== MOVIMENTO ======
+let target = 0, current = 0, maxDepth = 60;
+function clampTarget() { target = Math.max(0, Math.min(maxDepth, target)); }
+addEventListener('wheel', e => { if (readerOpen()) return; target += e.deltaY * 0.02; clampTarget(); }, { passive:true });
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeReader();
+  if (readerOpen()) return;
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'w' || e.key === 's') {
+    target += (e.key === 'ArrowUp' || e.key === 'w') ? 3 : -3;
+    // su = avanti
+    clampTarget();
+  }
+});
+let touchY = null, moved = 0;
+addEventListener('touchstart', e => { touchY = e.touches[0].clientY; moved = 0; }, { passive:true });
+addEventListener('touchmove', e => {
+  if (touchY === null || readerOpen()) return;
+  const y = e.touches[0].clientY; const dy = touchY - y; moved += Math.abs(dy);
+  target += dy * 0.06; clampTarget(); touchY = y;
+}, { passive:true });
+
+// leggero movimento della visuale col mouse
+let lookX = 0, lookY = 0;
+addEventListener('mousemove', e => {
+  lookX = (e.clientX / innerWidth - .5) * 2; lookY = (e.clientY / innerHeight - .5) * 2;
+});
+
+// ====== LETTORE DEL POST ======
+const reader = document.getElementById('reader');
+const content = document.getElementById('content');
+function readerOpen() { return reader.style.display === 'flex'; }
+function openReader(post) {
+  content.innerHTML = '<h2>' + post.title + '</h2><small>' + post.date + '</small><hr style="border-color:#133">' +
+    post.html + '<p><a href="' + post.link + '" target="_blank">Apri sul blog ↗</a></p>';
+  reader.style.display = 'flex';
+}
+function closeReader() { reader.style.display = 'none'; }
+document.getElementById('close').onclick = closeReader;
+reader.addEventListener('click', e => { if (e.target === reader) closeReader(); });
+
+// ====== CLIC SUI PANNELLI ======
+function pick(cx, cy) {
+  mouse.x = (cx / innerWidth) * 2 - 1; mouse.y = -(cy / innerHeight) * 2 + 1;
+  raycaster.setFromCamera(mouse, camera);
+  const hit = raycaster.intersectObjects(panels)[0];
+  return hit ? hit.object : null;
+}
+renderer.domElement.addEventListener('click', e => {
+  if (moved > 12) return;
+  const p = pick(e.clientX, e.clientY); if (p) openReader(p.userData.post);
+});
+renderer.domElement.addEventListener('mousemove', e => {
+  renderer.domElement.style.cursor = pick(e.clientX, e.clientY) ? 'pointer' : 'default';
+});
+
+// ====== LOOP ======
+const depthEl = document.getElementById('depth');
+function animate() {
+  requestAnimationFrame(animate);
+  current += (target - current) * 0.07;
+  camera.position.z = -current;
+  camera.rotation.y = -lookX * 0.18; camera.rotation.x = -lookY * 0.1;
+  headLight.position.set(0, 1, camera.position.z - 2);
+  depthEl.textContent = '· PROFONDITÀ ' + Math.round(current) + ' M';
+  renderer.render(scene, camera);
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ====== AVVIO ======
+loadPosts().then(posts => {
+  if (!posts.length) {
+    posts = [{ title:'Nessun post trovato', excerpt:'Controlla l\'indirizzo del blog nella riga BLOG_URL.',
+      date:'--', html:'<p>Controlla che BLOG_URL punti al tuo blog Blogger.</p>', link:'#', image:null }];
+  }
+  const rows = Math.ceil(posts.length/2);
+  tunnelLength = 30 + rows * SPACING + 20;
+  maxDepth = Math.max(0, tunnelLength - 30);
+  buildTunnel(tunnelLength);
+  posts.forEach(addPanel);
+  animate();
+});
+</script>
+</body>
+</html>
