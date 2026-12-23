@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spazio 4D - produzionilibere</title>
+<style>
+  html, body { margin:0; height:100%; background:#02030a; overflow:hidden;
+    font-family:'Courier New', monospace; color:#7ffcff; }
+  canvas { display:block; touch-action:none; user-select:none; }
+  #hud { position:fixed; top:14px; left:18px; letter-spacing:3px; font-size:13px;
+    text-shadow:0 0 8px #00e5ff; pointer-events:none; }
+  #hud b { color:#ff2a2a; text-shadow:0 0 8px #ff2a2a; }
+  #back { position:fixed; top:10px; right:14px; font-size:13px; letter-spacing:3px; color:#00e5ff;
+    text-decoration:none; border:1px solid #00e5ff; padding:6px 10px; text-shadow:0 0 8px #00e5ff; }
+  #ctrl { position:fixed; bottom:44px; left:0; width:100%; display:flex; flex-wrap:wrap;
+    justify-content:center; align-items:center; gap:14px; font-size:12px; letter-spacing:2px; }
+  #ctrl input { width:32vw; max-width:200px; accent-color:#00e5ff; vertical-align:middle; }
+  #ctrl button { font:inherit; letter-spacing:2px; color:#ff3b3b; background:transparent;
+    border:1px solid #ff3b3b; padding:6px 10px; cursor:pointer; }
+  #hint { position:fixed; bottom:14px; width:100%; text-align:center; font-size:11px; opacity:.7;
+    letter-spacing:2px; pointer-events:none; padding:0 12px; box-sizing:border-box; }
+  #reader { position:fixed; inset:0; display:none; align-items:center; justify-content:center;
+    background:rgba(0,0,0,.72); z-index:10; }
+  #card { position:relative; width:min(760px,92vw); max-height:84vh; overflow:auto;
+    background:#070a14; border:1px solid #00e5ff; box-shadow:0 0 30px #00e5ff55, inset 0 0 30px #ff2a2a22;
+    padding:26px 30px; color:#cfeff5; line-height:1.6; }
+  #card h2 { margin-top:0; color:#ff3b3b; text-shadow:0 0 10px #ff2a2a; letter-spacing:2px; }
+  #card img { max-width:100%; height:auto; }
+  #card a { color:#00e5ff; }
+  #close { position:absolute; top:8px; right:14px; cursor:pointer; color:#ff2a2a; font-size:22px; }
+</style>
+</head>
+<body>
+<div id="hud">SKYNET // <b>SPAZIO 4D</b><span id="count"></span></div>
+<a id="back" href="./">TUNNEL</a>
+<div id="ctrl">
+  <label>TEMPO <span id="tl">x1.0</span> <input id="tempo" type="range" min="0" max="3" step="0.1" value="1"></label>
+  <button id="shuffle">RIMESCOLA</button>
+</div>
+<div id="hint">TRASCINA IL VUOTO PER GIRARE · TRASCINA UN POST PER SPOSTARLO · TOCCA PER LEGGERE</div>
+<div id="reader"><div id="card"><span id="close">✕</span><div id="content"></div></div></div>
+
+<script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+<script>
+// ====== CONFIGURAZIONE ======
+const BLOG_URL = 'https://produzionilibere.blogspot.com';
+const MAX_POSTS = 200;   // quanti post pescare dal blog (Blogger ne dà al massimo 500)
+const MAX_ALIVE = 22;    // quanti post sono nello spazio nello stesso momento
+const SPACE_R = 11;      // raggio dello spazio in cui galleggiano
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const clamp01 = v => clamp(v, 0, 1);
+function randDir() {
+  const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, s = Math.sqrt(1 - u * u);
+  return new THREE.Vector3(s * Math.cos(a), u, s * Math.sin(a));
+}
+
+// ====== SCENA ======
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x02030a);
+scene.fog = new THREE.FogExp2(0x02030a, 0.012);
+const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 300);
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+const canvas = renderer.domElement;
+
+// ====== IPERCUBO (tesseract) che ruota in 4 dimensioni ======
+const T_V = [];
+for (let i = 0; i < 16; i++) T_V.push([(i & 1) ? 1 : -1, (i & 2) ? 1 : -1, (i & 4) ? 1 : -1, (i & 8) ? 1 : -1]);
+const T_E = [];
+for (let i = 0; i < 16; i++) for (let b = 0; b < 4; b++) { const j = i ^ (1 << b); if (j > i) T_E.push([i, j]); }
+const tPos = new Float32Array(T_E.length * 6);
+const tCol = new Float32Array(T_E.length * 6);
+const tGeo = new THREE.BufferGeometry();
+tGeo.setAttribute('position', new THREE.BufferAttribute(tPos, 3));
+tGeo.setAttribute('color', new THREE.BufferAttribute(tCol, 3));
+const tMesh = new THREE.LineSegments(tGeo,
+  new THREE.LineBasicMaterial({ vertexColors:true, transparent:true, opacity:.6, fog:false }));
+tMesh.frustumCulled = false;
+scene.add(tMesh);
+let tA = 0;
+function updateTesseract(dt) {
+  tA += dt * 0.35;
+  const P = [], W = [];
+  for (const v of T_V) {
+    let x = v[0], y = v[1], z = v[2], w = v[3];
+    let c = Math.cos(tA), s = Math.sin(tA);
+    let nx = x * c - w * s, nw = x * s + w * c; x = nx; w = nw;          // piano X-W (4D)
+    c = Math.cos(tA * 0.7); s = Math.sin(tA * 0.7);
+    let nz = z * c - w * s; nw = z * s + w * c; z = nz; w = nw;           // piano Z-W (4D)
+    c = Math.cos(tA * 0.4); s = Math.sin(tA * 0.4);
+    nx = x * c - y * s; const ny = x * s + y * c; x = nx; y = ny;         // piano X-Y (normale)
+    const f = 1 / (2.6 - w);                                              // proiezione 4D -> 3D
+    P.push([x * f * 12, y * f * 12, z * f * 12]); W.push(w);
+  }
+  T_E.forEach((e, k) => {
+    for (let n = 0; n < 2; n++) {
+      const p = P[e[n]], o = k * 6 + n * 3, t = clamp01((W[e[n]] + 1.5) / 3);
+      tPos[o] = p[0]; tPos[o + 1] = p[1]; tPos[o + 2] = p[2];
+      tCol[o] = t; tCol[o + 1] = 0.9 - 0.74 * t; tCol[o + 2] = 1 - 0.84 * t;
+    }
+  });
+  tGeo.attributes.position.needsUpdate = true;
+  tGeo.attributes.color.needsUpdate = true;
+}
+
+// ====== POLVERE NELLO SPAZIO ======
+const dp = new Float32Array(700 * 3);
+for (let i = 0; i < 700; i++) {
+  const d = randDir(), r = 18 + Math.random() * 50;
+  dp[i * 3] = d.x * r; dp[i * 3 + 1] = d.y * r; dp[i * 3 + 2] = d.z * r;
+}
+const dustGeo = new THREE.BufferGeometry();
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dp, 3));
+scene.add(new THREE.Points(dustGeo,
+  new THREE.PointsMaterial({ color:0x7ffcff, size:0.15, transparent:true, opacity:.6 })));
+
+// ====== GRAFICA DEI POST ======
+function wrapText(ctx, text, x, y, maxW, lineH, maxLines) {
+  const words = text.split(' '); let line = ''; let lines = 0;
+  for (let i = 0; i < words.length; i++) {
+    const test = line + words[i] + ' ';
+    if (ctx.measureText(test).width > maxW && line) {
+      ctx.fillText(line, x, y); y += lineH; line = words[i] + ' '; lines++;
+      if (lines >= maxLines - 1) { ctx.fillText(line.trim() + '…', x, y); return; }
+    } else line = test;
+  }
+  ctx.fillText(line, x, y);
+}
+function makePanelTexture(post, index, img) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 640;
+  const ctx = c.getContext('2d');
+  const accent = index % 2 ? '#ff2a2a' : '#00e5ff';
+  ctx.fillStyle = '#060912'; ctx.fillRect(0, 0, 512, 640);
+  if (img) {
+    ctx.globalAlpha = .55;
+    const r = Math.max(512 / img.width, 300 / img.height);
+    ctx.drawImage(img, (512 - img.width * r) / 2, (300 - img.height * r) / 2, img.width * r, img.height * r);
+    ctx.globalAlpha = 1;
+    const g = ctx.createLinearGradient(0, 150, 0, 300);
+    g.addColorStop(0, 'rgba(6,9,18,0)'); g.addColorStop(1, 'rgba(6,9,18,1)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 300);
+  }
+  ctx.strokeStyle = accent; ctx.lineWidth = 4; ctx.strokeRect(8, 8, 496, 624);
+  ctx.lineWidth = 1; ctx.strokeRect(18, 18, 476, 604);
+  ctx.fillStyle = accent; ctx.font = '18px Courier New';
+  ctx.fillText('FILE ' + String(index + 1).padStart(3, '0') + '  //  ' + post.date, 30, 50);
+  ctx.font = 'bold 34px Courier New'; ctx.shadowColor = accent; ctx.shadowBlur = 12;
+  ctx.fillStyle = '#ffffff';
+  wrapText(ctx, post.title.toUpperCase(), 30, 350, 450, 42, 4);
+  ctx.shadowBlur = 0; ctx.font = '20px Courier New'; ctx.fillStyle = '#9fc8d0';
+  wrapText(ctx, post.excerpt, 30, 500, 450, 28, 4);
+  const tex = new THREE.CanvasTexture(c); tex.anisotropy = 4; return tex;
+}
+
+// ====== POST NELLO SPAZIO: compaiono, galleggiano, svaniscono ======
+const cardGeo = new THREE.PlaneGeometry(3.4, 4.25);
+const frameGeo = new THREE.PlaneGeometry(3.6, 4.45);
+const cards = [];
+let posts = [], queue = [], spawnTimer = 0, timeScale = 1;
+const tmpO = new THREE.Object3D();
+const tmpQ = new THREE.Quaternion();
+
+function nextPost() {
+  const aliveSet = new Set(cards.map(c => c.userData.post));
+  for (let tries = 0; tries < 2; tries++) {
+    if (!queue.length) queue = posts.slice().sort(() => Math.random() - .5);
+    while (queue.length) {
+      const p = queue.pop();
+      if (!aliveSet.has(p)) return p;
+    }
+  }
+  return posts[Math.floor(Math.random() * posts.length)];
+}
+
+function spawnCard() {
+  const post = nextPost(); if (!post) return;
+  const mat = new THREE.MeshBasicMaterial({ map: makePanelTexture(post, post.idx, post.imgEl || null),
+    transparent:true, opacity:0, side:THREE.DoubleSide });
+  const mesh = new THREE.Mesh(cardGeo, mat);
+  const frame = new THREE.Mesh(frameGeo, new THREE.MeshBasicMaterial({
+    color: post.idx % 2 ? 0xff2a2a : 0x00e5ff, transparent:true, opacity:0, side:THREE.DoubleSide, depthWrite:false }));
+  frame.position.z = -0.02; mesh.add(frame);
+  const d = randDir(), r = Math.cbrt(Math.random()) * SPACE_R;
+  mesh.position.set(d.x * r, d.y * r * 0.7, d.z * r);
+  mesh.quaternion.setFromEuler(new THREE.Euler(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28));
+  const base = 0.75 + Math.random() * 0.6;
+  mesh.scale.setScalar(base * 0.7);
+  mesh.userData = { post, state:'in', a:0, life:0, dur:14 + Math.random() * 20, base, frame,
+    vel: randDir().multiplyScalar(0.15 + Math.random() * 0.35),
+    axis: randDir(), rate:(Math.random() - .5) * 0.5, held:false };
+  scene.add(mesh); cards.push(mesh);
+  if (post.image && !post.imgEl && !post.imgLoading) {
+    post.imgLoading = true;
+    const im = new Image(); im.crossOrigin = 'anonymous';
+    im.onload = () => {
+      post.imgEl = im;
+      cards.forEach(c => {
+        if (c.userData.post === post) {
+          if (c.material.map) c.material.map.dispose();
+          c.material.map = makePanelTexture(post, post.idx, im);
+          c.material.needsUpdate = true;
+        }
+      });
+    };
+    im.onerror = () => { post.imgLoading = false; };
+    im.src = post.image;
+  }
+}
+
+function removeCard(m) {
+  scene.remove(m);
+  if (m.material.map) m.material.map.dispose();
+  m.material.dispose(); m.userData.frame.material.dispose();
+  cards.splice(cards.indexOf(m), 1);
+}
+
+function updateCards(dtReal, dt) {
+  for (let i = cards.length - 1; i >= 0; i--) {
+    const m = cards[i], u = m.userData;
+    if (u.state === 'in') { u.a += dtReal / 1.6; if (u.a >= 1) { u.a = 1; u.state = 'live'; } }
+    else if (u.state === 'live') { if (!u.held) { u.life += dt; if (u.life > u.dur) u.state = 'out'; } }
+    else { u.a -= dtReal / 1.4; if (u.a <= 0) { removeCard(m); continue; } }
+
+    if (!u.held) {
+      m.position.addScaledVector(u.vel, dt);
+      const dist = m.position.length();
+      if (dist > SPACE_R) u.vel.addScaledVector(m.position, -(dist - SPACE_R) / dist * 0.5 * dt);
+      tmpQ.setFromAxisAngle(u.axis, u.rate * dt);
+      m.quaternion.premultiply(tmpQ).normalize();
+    } else {
+      tmpO.position.copy(m.position); tmpO.lookAt(camera.position);
+      m.quaternion.slerp(tmpO.quaternion, Math.min(1, dtReal * 6));
+    }
+    const flick = (u.state === 'in' && u.a < 0.8 && Math.random() < 0.18) ? 0.25 : 1;
+    const al = u.a * u.a * (3 - 2 * u.a);
+    m.material.opacity = al * 0.96 * flick;
+    u.frame.material.opacity = al * 0.25 * flick;
+    m.scale.setScalar(u.base * (0.7 + 0.3 * al));
+  }
+}
+
+// ====== CARICAMENTO POST DA BLOGGER ======
+function loadPosts() {
+  return new Promise((resolve) => {
+    const cb = 'bloggerCb' + Date.now();
+    window[cb] = (data) => {
+      const entries = (data.feed && data.feed.entry) || [];
+      resolve(entries.map(e => {
+        const html = e.content ? e.content.$t : (e.summary ? e.summary.$t : '');
+        const div = document.createElement('div'); div.innerHTML = html;
+        const text = (div.textContent || '').replace(/\s+/g, ' ').trim();
+        const link = (e.link.find(l => l.rel === 'alternate') || {}).href || '#';
+        const d = new Date(e.published.$t);
+        const imgEl = div.querySelector('img');
+        return {
+          title: e.title.$t || 'Senza titolo',
+          html, link,
+          excerpt: text.slice(0, 140) + (text.length > 140 ? '…' : ''),
+          date: d.toLocaleDateString('it-IT'),
+          image: imgEl ? imgEl.src : null
+        };
+      }));
+    };
+    const s = document.createElement('script');
+    s.src = BLOG_URL + '/feeds/posts/default?alt=json-in-script&max-results=' + MAX_POSTS + '&callback=' + cb;
+    s.onerror = () => resolve([]);
+    document.body.appendChild(s);
+  });
+}
+
+// ====== LETTORE DEL POST ======
+const reader = document.getElementById('reader');
+const content = document.getElementById('content');
+function readerOpen() { return reader.style.display === 'flex'; }
+function openReader(post) {
+  content.innerHTML = '<h2>' + post.title + '</h2><small>' + post.date + '</small><hr style="border-color:#133">' +
+    post.html + '<p><a href="' + post.link + '" target="_blank">Apri sul blog ↗</a></p>';
+  reader.style.display = 'flex';
+}
+function closeReader() { reader.style.display = 'none'; }
+document.getElementById('close').onclick = closeReader;
+reader.addEventListener('click', e => { if (e.target === reader) closeReader(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') closeReader(); });
+
+// ====== CAMERA E COMANDI ======
+let theta = 0.6, phi = 1.25, radius = innerWidth < innerHeight ? 30 : 22;
+let vTheta = 0, vPhi = 0, idle = 0;
+const ptrs = new Map();
+let mode = null, held = null, downCard = null, moveDist = 0, downTime = 0, pinchDist = 0;
+const ray = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+const dragPlane = new THREE.Plane();
+const hitPt = new THREE.Vector3(), offs = new THREE.Vector3(), camDir = new THREE.Vector3();
+
+function setRay(x, y) { ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); }
+function pickCard(x, y) {
+  setRay(x, y);
+  const list = cards.filter(c => c.userData.state !== 'out' && c.userData.a > 0.4);
+  return ray.intersectObjects(list)[0] || null;
+}
+
+canvas.addEventListener('pointerdown', e => {
+  if (readerOpen()) return;
+  canvas.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  idle = 0;
+  if (ptrs.size === 2) {
+    if (held) { held.userData.held = false; held = null; }
+    mode = 'pinch';
+    const v = [...ptrs.values()]; pinchDist = Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y);
+    return;
+  }
+  if (ptrs.size > 2) return;
+  moveDist = 0; downTime = performance.now();
+  const hit = pickCard(e.clientX, e.clientY);
+  if (hit) {
+    held = hit.object; downCard = held; held.userData.held = true;
+    camera.getWorldDirection(camDir);
+    dragPlane.setFromNormalAndCoplanarPoint(camDir, hit.point);
+    offs.copy(held.position).sub(hit.point);
+    mode = 'card';
+  } else { downCard = null; mode = 'orbit'; vTheta = 0; vPhi = 0; }
+});
+
+canvas.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId); if (!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+  idle = 0;
+  if (mode === 'pinch' && ptrs.size === 2) {
+    const v = [...ptrs.values()], d = Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y);
+    if (pinchDist > 0 && d > 0) radius = clamp(radius * pinchDist / d, 6, 45);
+    pinchDist = d; return;
+  }
+  moveDist += Math.abs(dx) + Math.abs(dy);
+  if (mode === 'card' && held) {
+    setRay(e.clientX, e.clientY);
+    if (ray.ray.intersectPlane(dragPlane, hitPt)) held.position.copy(hitPt).add(offs);
+  } else if (mode === 'orbit') {
+    vTheta = -dx * 0.006; vPhi = -dy * 0.006;
+    theta += vTheta; phi = clamp(phi + vPhi, 0.2, Math.PI - 0.2);
+  }
+});
+
+function endPtr(e) {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  if (ptrs.size === 0) {
+    const wasTap = moveDist < 8 && performance.now() - downTime < 500;
+    if (held) held.userData.held = false;
+    if (mode === 'card' && wasTap && downCard) openReader(downCard.userData.post);
+    held = null; downCard = null; mode = null;
+  }
+}
+canvas.addEventListener('pointerup', endPtr);
+canvas.addEventListener('pointercancel', endPtr);
+canvas.addEventListener('wheel', e => { radius = clamp(radius * (1 + e.deltaY * 0.001), 6, 45); }, { passive:true });
+
+const tempoEl = document.getElementById('tempo'), tl = document.getElementById('tl');
+tempoEl.oninput = () => { timeScale = parseFloat(tempoEl.value); tl.textContent = 'x' + timeScale.toFixed(1); };
+document.getElementById('shuffle').onclick = () => {
+  queue = [];
+  cards.forEach(c => { c.userData.held = false; c.userData.state = 'out'; });
+};
+
+// ====== LOOP ======
+const countEl = document.getElementById('count');
+let lastCount = '', last = performance.now();
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dtReal = Math.min(0.05, (now - last) / 1000); last = now;
+  const dt = dtReal * timeScale;
+
+  idle += dtReal;
+  if (mode !== 'orbit') {
+    theta += vTheta; phi = clamp(phi + vPhi, 0.2, Math.PI - 0.2);
+    vTheta *= 0.94; vPhi *= 0.94;
+  } else { vTheta *= 0.8; vPhi *= 0.8; }
+  if (ptrs.size === 0 && idle > 3) theta += 0.04 * dtReal;
+  camera.position.set(radius * Math.sin(phi) * Math.sin(theta), radius * Math.cos(phi), radius * Math.sin(phi) * Math.cos(theta));
+  camera.lookAt(0, 0, 0);
+
+  updateTesseract(dt);
+
+  const aliveN = cards.filter(c => c.userData.state !== 'out').length;
+  spawnTimer -= dt;
+  if (posts.length && aliveN < Math.min(MAX_ALIVE, posts.length) && spawnTimer <= 0) {
+    spawnCard();
+    spawnTimer = aliveN < 8 ? 0.3 : 0.5 + Math.random() * 2;
+  }
+  updateCards(dtReal, dt);
+
+  const txt = posts.length ? ' · POST IN CIRCOLO ' + aliveN + '/' + posts.length : '';
+  if (txt !== lastCount) { countEl.textContent = txt; lastCount = txt; }
+  renderer.render(scene, camera);
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ====== AVVIO ======
+requestAnimationFrame(animate);
+loadPosts().then(list => {
+  if (!list.length) {
+    list = [{ title:'Nessun post trovato', excerpt:'Controlla l\'indirizzo del blog nella riga BLOG_URL.',
+      date:'--', html:'<p>Controlla che BLOG_URL punti al tuo blog Blogger.</p>', link:'#', image:null }];
+  }
+  list.forEach((p, i) => { p.idx = i; });
+  posts = list;
+});
+</script>
+<script data-goatcounter="https://produzionilibere.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>
