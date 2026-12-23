@@ -33,7 +33,8 @@
 <script>
 // ====== CONFIGURAZIONE ======
 const BLOG_URL = 'https://produzionilibere.blogspot.com'; // <-- CAMBIA QUESTA RIGA
-const MAX_POSTS = 60;
+const MAX_POSTS = 200;   // quanti post mostrare (Blogger ne dà al massimo 500)
+const FOCUS_X = 2.7;     // quanto si avvicinano al centro i pannelli quando ti arrivano davanti
 const SPACING = 7;       // distanza tra una coppia di pannelli e la successiva
 const TUNNEL_W = 9;      // larghezza del tunnel
 const TUNNEL_H = 6;      // altezza del tunnel
@@ -136,27 +137,52 @@ function makePanelTexture(post, index, img) {
   const tex = new THREE.CanvasTexture(c); tex.anisotropy = 4; return tex;
 }
 
+// La grafica di un pannello si crea solo quando ti avvicini e si libera quando ti allontani:
+// così anche con tanti post il telefono non si appesantisce.
+function ensureTexture(mesh) {
+  const u = mesh.userData; u.loaded = true;
+  mesh.material.color.set(0xffffff);
+  mesh.material.map = makePanelTexture(u.post, u.index, u.imgEl || null);
+  mesh.material.needsUpdate = true;
+  if (u.post.image && !u.imgEl && !u.imgLoading) {
+    u.imgLoading = true;
+    const im = new Image(); im.crossOrigin = 'anonymous';
+    im.onload = () => {
+      u.imgEl = im;
+      if (u.loaded) {
+        if (mesh.material.map) mesh.material.map.dispose();
+        mesh.material.map = makePanelTexture(u.post, u.index, im);
+        mesh.material.needsUpdate = true;
+      }
+    };
+    im.onerror = () => { u.imgLoading = false; };
+    im.src = u.post.image;
+  }
+}
+function releaseTexture(mesh) {
+  const u = mesh.userData;
+  if (mesh.material.map) { mesh.material.map.dispose(); mesh.material.map = null; }
+  mesh.material.color.set(0x060912);
+  mesh.material.needsUpdate = true;
+  u.loaded = false;
+}
+
 function addPanel(post, index) {
   const side = index % 2 === 0 ? -1 : 1;
   const z = -12 - Math.floor(index/2) * SPACING;
-  const geo = new THREE.PlaneGeometry(3.4, 4.25);
-  const mat = new THREE.MeshBasicMaterial({ map: makePanelTexture(post, index, null) });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.set(side * (TUNNEL_W/2 - 0.08), 0, z);
+  const wallX = side * (TUNNEL_W/2 - 0.08);
+  const mat = new THREE.MeshBasicMaterial({ color: 0x060912 });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 4.25), mat);
+  mesh.position.set(wallX, 0, z);
   mesh.rotation.y = -side * Math.PI/2;
-  mesh.userData = { post, index };
-  scene.add(mesh); panels.push(mesh);
-  // cornice luminosa
+  // cornice luminosa: figlia del pannello, quindi lo segue quando si muove e ruota
   const frame = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 4.45),
     new THREE.MeshBasicMaterial({ color: index%2 ? 0xff2a2a : 0x00e5ff, transparent:true, opacity:.18 }));
-  frame.position.copy(mesh.position); frame.rotation.copy(mesh.rotation);
-  frame.position.x -= side * 0.02; scene.add(frame);
-  // carica la miniatura, se esiste
-  if (post.image) {
-    const im = new Image(); im.crossOrigin = 'anonymous';
-    im.onload = () => { mat.map = makePanelTexture(post, index, im); mat.needsUpdate = true; };
-    im.src = post.image;
-  }
+  frame.position.z = -0.02;
+  mesh.add(frame);
+  mesh.userData = { post, index, z, wallX, focusX: side * FOCUS_X, wallRot: -side * Math.PI/2,
+                    frame, loaded:false, imgEl:null, imgLoading:false };
+  scene.add(mesh); panels.push(mesh);
 }
 
 // ====== CARICAMENTO POST DA BLOGGER ======
@@ -191,7 +217,7 @@ function loadPosts() {
 // ====== MOVIMENTO ======
 let target = 0, current = 0, maxDepth = 60;
 function clampTarget() { target = Math.max(0, Math.min(maxDepth, target)); }
-addEventListener('wheel', e => { if (readerOpen()) return; target += e.deltaY * 0.02; clampTarget(); }, { passive:true });
+addEventListener('wheel', e => { if (readerOpen()) return; target += e.deltaY * 0.03; clampTarget(); }, { passive:true });
 addEventListener('keydown', e => {
   if (e.key === 'Escape') closeReader();
   if (readerOpen()) return;
@@ -206,7 +232,7 @@ addEventListener('touchstart', e => { touchY = e.touches[0].clientY; moved = 0; 
 addEventListener('touchmove', e => {
   if (touchY === null || readerOpen()) return;
   const y = e.touches[0].clientY; const dy = touchY - y; moved += Math.abs(dy);
-  target += dy * 0.06; clampTarget(); touchY = y;
+  target += dy * 0.08; clampTarget(); touchY = y;
 }, { passive:true });
 
 // leggero movimento della visuale col mouse
@@ -245,12 +271,34 @@ renderer.domElement.addEventListener('mousemove', e => {
 
 // ====== LOOP ======
 const depthEl = document.getElementById('depth');
+const clamp01 = v => Math.max(0, Math.min(1, v));
+const smooth = v => v * v * (3 - 2 * v);
 function animate() {
   requestAnimationFrame(animate);
   current += (target - current) * 0.07;
   camera.position.z = -current;
   camera.rotation.y = -lookX * 0.18; camera.rotation.x = -lookY * 0.1;
   headLight.position.set(0, 1, camera.position.z - 2);
+  const camZ = camera.position.z;
+  panels.forEach(p => {
+    const u = p.userData;
+    const d = camZ - u.z;   // distanza davanti a te (positiva = il pannello è davanti)
+
+    // crea la grafica solo dei pannelli vicini, libera quella dei lontani
+    if (d < 70 && d > -15) { if (!u.loaded) ensureTexture(p); }
+    else if ((d > 110 || d < -30) && u.loaded) releaseTexture(p);
+
+    // t = 0: appeso alla parete. t = 1: staccato dalla parete, vicino e rivolto verso di te.
+    // Cresce quando il pannello ti si avvicina (da ~26 a ~8 metri) e torna a 0 mentre lo superi.
+    const t = smooth(clamp01((26 - d) / 18)) * smooth(clamp01((d + 4) / 12));
+    const x = u.wallX + (u.focusX - u.wallX) * t;
+    const face = Math.atan2(-x, Math.max(d, 1));   // angolo che lo gira verso di te
+    p.position.x = x;
+    p.rotation.y = u.wallRot * (1 - t) + face * t;
+    p.scale.setScalar(1 + 0.15 * t);
+    u.frame.material.opacity = 0.18 + 0.5 * t;
+  });
+
   depthEl.textContent = '· PROFONDITÀ ' + Math.round(current) + ' M';
   renderer.render(scene, camera);
 }
