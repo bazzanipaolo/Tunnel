@@ -23,7 +23,9 @@
   #ctrl { position:fixed; bottom:40px; left:0; width:100%; display:flex; justify-content:center;
     align-items:center; gap:12px; font-size:12px; letter-spacing:2px; pointer-events:none; }
   #ctrl label { pointer-events:auto; }
-  #ctrl input { width:40vw; max-width:240px; accent-color:#ff3df2; vertical-align:middle; }
+  #ctrl input { width:30vw; max-width:200px; accent-color:#ff3df2; vertical-align:middle; }
+  #ctrl button { pointer-events:auto; font:inherit; font-size:11px; letter-spacing:2px; color:#fff; background:rgba(20,4,43,.6);
+    border:1px solid #ffd76a; padding:7px 9px; cursor:pointer; box-shadow:0 0 10px #ffd76a66; }
   #hint { position:fixed; bottom:13px; width:100%; text-align:center; font-size:10px; opacity:.75;
     letter-spacing:2px; pointer-events:none; padding:0 12px; box-sizing:border-box; }
   #versions { position:fixed; inset:0; display:none; align-items:center; justify-content:center;
@@ -50,11 +52,11 @@
 </style>
 </head>
 <body>
-<div id="hud"><h1>ＡＴＬＡＮＴＥ　４Ｄ</h1><small>SOLIDI PLATONICI <span id="count"></span></small></div>
+<div id="hud"><h1>ＡＴＬＡＮＴＥ　４Ｄ</h1><small>SOLIDI PLATONICI <span id="count"></span><span id="stage"></span></small></div>
 <button id="more">ALTRE DIMENSIONI</button>
 <div id="cross"></div>
 <button id="focus"></button>
-<div id="ctrl"><label>ROTAZIONE 4D <input id="w4" type="range" min="0" max="1.6" step="0.05" value="1"></label></div>
+<div id="ctrl"><label>ROTAZIONE 4D <input id="w4" type="range" min="0" max="1.6" step="0.05" value="1"></label><button id="env">◐ ALCHEMICO</button></div>
 <div id="hint">TRASCINA PER GIRARE · PIZZICA PER ZOOM · TOCCA UN SOLIDO PER LEGGERE</div>
 
 <div id="versions"><div id="vbox"><span id="vclose">✕</span>
@@ -173,6 +175,9 @@ function makeShape(key, hero) {
 // ---- FINE GEOMETRIA ----
 
 const PALETTE = [0xff3df2, 0x00f0ff, 0xffe14d, 0xff7a3d, 0x9d7bff, 0xffffff];
+// colori alchemici: fuoco rosso, terra ocra, aria pallida, etere oro, acqua argento-azzurro
+const COL_A = { tetra:0xff4a1c, cube:0xc79a45, octa:0xe9e4d0, dodeca:0xffd76a, icosa:0x7fb4d6 };
+const PALETTE_A = [0xffd76a, 0xe9e4d0, 0xd9803a, 0xc2281c, 0xffffff, 0xb8b8c8];
 
 // ====== SCENA: tramonto synthwave ======
 const scene = new THREE.Scene();
@@ -184,6 +189,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.body.appendChild(renderer.domElement);
 const canvas = renderer.domElement;
 
+const synth = new THREE.Group(); scene.add(synth);
 // cielo a sfumature
 function skyCol(h) {
   const S = [[-1,[0.05,0.01,0.12]],[-0.02,[0.25,0.04,0.35]],[0,[1.0,0.62,0.28]],[0.08,[1.0,0.24,0.56]],
@@ -202,7 +208,7 @@ const skyGeo = new THREE.SphereGeometry(500, 32, 64);
   for (let i = 0; i < p.count; i++) { const c = skyCol(p.getY(i) / 500); col[i*3] = c[0]; col[i*3+1] = c[1]; col[i*3+2] = c[2]; }
   skyGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
 }
-scene.add(new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ vertexColors:true, side:THREE.BackSide, fog:false, depthWrite:false })));
+synth.add(new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ vertexColors:true, side:THREE.BackSide, fog:false, depthWrite:false })));
 
 // sole a strisce
 {
@@ -216,7 +222,7 @@ scene.add(new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ vertexColors:true
   const sun = new THREE.Mesh(new THREE.CircleGeometry(55, 48),
     new THREE.MeshBasicMaterial({ map:new THREE.CanvasTexture(c), transparent:true, fog:false, depthWrite:false, side:THREE.DoubleSide }));
   sun.position.set(0, 30, -380);
-  scene.add(sun);
+  synth.add(sun);
 }
 // stelle
 {
@@ -226,15 +232,179 @@ scene.add(new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ vertexColors:true
     a[i*3] = 460 * s * Math.cos(t); a[i*3+1] = 460 * u; a[i*3+2] = 460 * s * Math.sin(t);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3));
-  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color:0xffffff, size:2, sizeAttenuation:false, fog:false })));
+  synth.add(new THREE.Points(g, new THREE.PointsMaterial({ color:0xffffff, size:2, sizeAttenuation:false, fog:false })));
 }
 // pavimento a griglia
 const FLOOR_Y = -9;
 {
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshBasicMaterial({ color:0x1a0538 }));
-  plane.rotation.x = -Math.PI / 2; plane.position.y = FLOOR_Y - 0.02; scene.add(plane);
+  plane.rotation.x = -Math.PI / 2; plane.position.y = FLOOR_Y - 0.02; synth.add(plane);
   const grid = new THREE.GridHelper(500, 100, 0xff3df2, 0x00f0ff);
-  grid.position.y = FLOOR_Y; scene.add(grid);
+  grid.position.y = FLOOR_Y; synth.add(grid);
+}
+
+// ====== AMBIENTE ALCHEMICO ======
+const alch = new THREE.Group(); scene.add(alch);
+let env = 'alch';
+const colorFor = (key, hero) => hero ? (env === 'alch' ? COL_A[key] : SOLIDS[key].color)
+                                     : pick(env === 'alch' ? PALETTE_A : PALETTE);
+const stageEl = document.getElementById('stage');
+
+// i quattro stadi della Grande Opera: il cielo li attraversa uno dopo l'altro
+const STAGES = [
+  { n:'NIGREDO',    top:[0.0,0.0,0.015],  hor:[0.14,0.11,0.11], bot:[0,0,0] },
+  { n:'ALBEDO',     top:[0.14,0.16,0.26], hor:[0.88,0.9,0.97],  bot:[0.04,0.05,0.09] },
+  { n:'CITRINITAS', top:[0.14,0.09,0.02], hor:[1.0,0.82,0.3],   bot:[0.09,0.05,0.0] },
+  { n:'RUBEDO',     top:[0.12,0.0,0.02],  hor:[1.0,0.2,0.1],    bot:[0.07,0.0,0.0] }
+];
+const STAGE_LEN = 24, TRANS = 6;
+const skyMat = new THREE.ShaderMaterial({
+  side:THREE.BackSide, depthWrite:false, fog:false,
+  uniforms:{ cTop:{ value:new THREE.Color() }, cHor:{ value:new THREE.Color() }, cBot:{ value:new THREE.Color() } },
+  vertexShader:'varying float vY; void main(){ vY = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader:'uniform vec3 cTop; uniform vec3 cHor; uniform vec3 cBot; varying float vY; void main(){ vec3 c = vY > 0.0 ? mix(cHor, cTop, pow(vY, 0.55)) : mix(cHor, cBot, pow(-vY, 0.4)); gl_FragColor = vec4(c, 1.0); }'
+});
+alch.add(new THREE.Mesh(new THREE.SphereGeometry(500, 32, 32), skyMat));
+
+// Sole e Luna: il Re e la Regina dell'alchimia
+function glowTexture(draw) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  draw(c.getContext('2d')); return new THREE.CanvasTexture(c);
+}
+const sunTex = glowTexture(g => {
+  const r = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+  r.addColorStop(0, '#fffbe0'); r.addColorStop(0.35, '#ffd76a'); r.addColorStop(1, 'rgba(255,170,40,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+});
+const moonTex = glowTexture(g => {
+  g.fillStyle = '#e9ecf5'; g.beginPath(); g.arc(64, 64, 40, 0, Math.PI * 2); g.fill();
+  g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(82, 56, 36, 0, Math.PI * 2); g.fill();
+});
+const sunS = new THREE.Sprite(new THREE.SpriteMaterial({ map:sunTex, fog:false, depthWrite:false, transparent:true }));
+sunS.scale.set(110, 110, 1); sunS.position.set(-250, 45, -300); alch.add(sunS);
+const moonS = new THREE.Sprite(new THREE.SpriteMaterial({ map:moonTex, fog:false, depthWrite:false, transparent:true }));
+moonS.scale.set(70, 70, 1); moonS.position.set(250, 70, 300); alch.add(moonS);
+
+// polvere d'oro nel cielo
+{
+  const n = 400, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const u = rnd(0.05, 1), t = rnd(0, Math.PI * 2), q = Math.sqrt(1 - u * u);
+    a[i*3] = 460 * q * Math.cos(t); a[i*3+1] = 460 * u; a[i*3+2] = 460 * q * Math.sin(t);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3));
+  alch.add(new THREE.Points(g, new THREE.PointsMaterial({ color:0xffe9a8, size:2, sizeAttenuation:false, fog:false })));
+}
+
+// pavimento nero con il cerchio di trasmutazione
+{
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshBasicMaterial({ color:0x0a0405 }));
+  plane.rotation.x = -Math.PI / 2; plane.position.y = FLOOR_Y - 0.02; alch.add(plane);
+}
+function makeSigil() {
+  const S = 1024, C = S / 2, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const x = cv.getContext('2d');
+  x.strokeStyle = '#ffd76a'; x.fillStyle = '#ffd76a'; x.lineJoin = 'round'; x.shadowColor = '#ffb347'; x.shadowBlur = 8;
+  const circ = (r, w) => { x.lineWidth = w; x.beginPath(); x.arc(C, C, r, 0, Math.PI * 2); x.stroke(); };
+  const poly = (r, n, a0, step, w) => {
+    x.lineWidth = w; x.beginPath();
+    for (let i = 0; i <= n; i++) { const a = a0 + i * step, px = C + r * Math.cos(a), py = C + r * Math.sin(a); i ? x.lineTo(px, py) : x.moveTo(px, py); }
+    x.stroke();
+  };
+  const ringText = (txt, r, size) => {
+    x.font = 'bold ' + size + 'px Courier New'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    const step = Math.PI * 2 / txt.length;
+    for (let i = 0; i < txt.length; i++) {
+      x.save(); x.translate(C, C); x.rotate(i * step); x.translate(0, -r); x.fillText(txt[i], 0, 0); x.restore();
+    }
+  };
+  const tri = (cx, cy, s, up, bar) => {   // simboli alchemici dei quattro elementi
+    const d = up ? -1 : 1; x.lineWidth = 3; x.beginPath();
+    x.moveTo(cx, cy + d * s); x.lineTo(cx - s * 0.9, cy - d * s * 0.6); x.lineTo(cx + s * 0.9, cy - d * s * 0.6); x.closePath(); x.stroke();
+    if (bar) { x.beginPath(); x.moveTo(cx - s * 0.55, cy); x.lineTo(cx + s * 0.55, cy); x.stroke(); }
+  };
+  circ(505, 4); circ(470, 2); circ(440, 3); circ(300, 2); circ(280, 1.5); circ(96, 2);
+  for (let i = 0; i < 72; i++) {
+    const a = i * Math.PI / 36, r2 = i % 4 === 0 ? 456 : 450;
+    x.lineWidth = 2; x.beginPath(); x.moveTo(C + 440 * Math.cos(a), C + 440 * Math.sin(a)); x.lineTo(C + r2 * Math.cos(a), C + r2 * Math.sin(a)); x.stroke();
+  }
+  // motto VITRIOL e Solve et Coagula
+  ringText('VISITA INTERIORA TERRAE RECTIFICANDO INVENIES OCCULTUM LAPIDEM · ', 455, 26);
+  ringText('SOLVE · ET · COAGULA · SOLVE · ET · COAGULA · SOLVE · ET · COAGULA · ', 370, 30);
+  // sigillo a sei punte (fuoco + acqua) e pentagramma sotto i cinque solidi
+  poly(280, 3, -Math.PI / 2, Math.PI * 2 / 3, 3);
+  poly(280, 3, Math.PI / 2, Math.PI * 2 / 3, 3);
+  poly(96, 5, 0, Math.PI * 4 / 5, 3);
+  // i quattro elementi
+  tri(C, C - 190, 34, true, false);        // fuoco
+  tri(C + 190, C, 34, true, true);         // aria
+  tri(C, C + 190, 34, false, false);       // acqua
+  tri(C - 190, C, 34, false, true);        // terra
+  circ(14, 3); x.beginPath(); x.arc(C, C, 4, 0, Math.PI * 2); x.fill();
+  const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t;
+}
+const sigilGroup = new THREE.Group(); sigilGroup.position.y = FLOOR_Y + 0.03; alch.add(sigilGroup);
+{
+  const m = new THREE.Mesh(new THREE.CircleGeometry(40, 64),
+    new THREE.MeshBasicMaterial({ map:makeSigil(), transparent:true, depthWrite:false, blending:THREE.AdditiveBlending }));
+  m.rotation.x = -Math.PI / 2; sigilGroup.add(m);
+}
+
+// faville che salgono dal cerchio, come dall'atanor
+const SP_N = 220, spPos = new Float32Array(SP_N * 3), spVel = new Float32Array(SP_N);
+function resetSpark(i, anyY) {
+  const a = rnd(0, Math.PI * 2), r = Math.sqrt(Math.random()) * 38;
+  spPos[i*3] = Math.cos(a) * r; spPos[i*3+1] = anyY ? rnd(FLOOR_Y, 22) : FLOOR_Y; spPos[i*3+2] = Math.sin(a) * r;
+  spVel[i] = rnd(0.8, 2.4);
+}
+for (let i = 0; i < SP_N; i++) resetSpark(i, true);
+const spGeo = new THREE.BufferGeometry(); spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
+spGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 200);
+alch.add(new THREE.Points(spGeo, new THREE.PointsMaterial({ color:0xffb347, size:2.5, sizeAttenuation:false,
+  transparent:true, opacity:0.8, blending:THREE.AdditiveBlending })));
+
+// sette orbite planetarie = sette metalli
+const planets = [];
+[['PIOMBO', 0x6e6a7a, 52], ['STAGNO', 0xb7b7c9, 48], ['FERRO', 0xb23a2a, 44], ['ORO', 0xffd76a, 40],
+ ['RAME', 0xd9803a, 36], ['MERCURIO', 0xb8c4d6, 33], ['ARGENTO', 0xdfe3ee, 30]].forEach(([name, col, R], i) => {
+  const og = new THREE.Group(); og.rotation.set(rnd(-0.35, 0.35), rnd(0, 6.28), rnd(-0.35, 0.35));
+  const pts = []; for (let k = 0; k <= 128; k++) { const a = k / 128 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * R, 0, Math.sin(a) * R)); }
+  og.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.LineBasicMaterial({ color:0xffd76a, transparent:true, opacity:0.22 })));
+  const p = new THREE.Mesh(new THREE.SphereGeometry(rnd(0.6, 1.1), 12, 8), new THREE.MeshBasicMaterial({ color:col }));
+  og.add(p); alch.add(og);
+  planets.push({ og, p, R, a0:rnd(0, 6.28), sp:0.22 / Math.pow(i + 1, 0.7) });
+});
+
+// Uroboro: il serpente che si morde la coda, anello del tempo
+const ouroGroup = new THREE.Group(); ouroGroup.rotation.x = 1.15; alch.add(ouroGroup);
+const ouro = new THREE.Mesh(new THREE.TorusGeometry(62, 0.8, 8, 140),
+  new THREE.MeshBasicMaterial({ color:0xffd76a, wireframe:true, transparent:true, opacity:0.4 }));
+const ouroHead = new THREE.Mesh(new THREE.ConeGeometry(2.2, 6, 8),
+  new THREE.MeshBasicMaterial({ color:0xffd76a, wireframe:true }));
+ouroHead.position.set(62, 0, 0); ouro.add(ouroHead); ouroGroup.add(ouro);
+
+let stageName = '';
+function updateAlch(T, dt) {
+  const L = STAGE_LEN, i0 = Math.floor(T / L) % 4, i1 = (i0 + 1) % 4;
+  let k = clamp((T % L - (L - TRANS)) / TRANS, 0, 1); k = k * k * (3 - 2 * k);
+  const A = STAGES[i0], B = STAGES[i1];
+  const mix = (a, b) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+  const top = mix(A.top, B.top), hor = mix(A.hor, B.hor), bot = mix(A.bot, B.bot);
+  skyMat.uniforms.cTop.value.setRGB(top[0], top[1], top[2], THREE.LinearSRGBColorSpace);
+  skyMat.uniforms.cHor.value.setRGB(hor[0], hor[1], hor[2], THREE.LinearSRGBColorSpace);
+  skyMat.uniforms.cBot.value.setRGB(bot[0], bot[1], bot[2], THREE.LinearSRGBColorSpace);
+  scene.fog.color.setRGB(hor[0] * 0.6, hor[1] * 0.6, hor[2] * 0.6, THREE.SRGBColorSpace);
+  const name = k > 0.5 ? B.n : A.n;
+  if (name !== stageName) { stageName = name; stageEl.textContent = ' · ' + name; }
+  sigilGroup.rotation.y = -T * 0.06;                 // il cerchio ruota insieme ai cinque solidi
+  for (let i = 0; i < SP_N; i++) {
+    spPos[i*3+1] += spVel[i] * dt; spPos[i*3] += Math.sin(T + i) * 0.25 * dt;
+    if (spPos[i*3+1] > 22) resetSpark(i, false);
+  }
+  spGeo.attributes.position.needsUpdate = true;
+  planets.forEach(q => { const a = q.a0 + T * q.sp; q.p.position.set(Math.cos(a) * q.R, 0, Math.sin(a) * q.R); q.og.rotation.y += 0.01 * dt; });
+  ouro.rotation.z += 0.05 * dt;
 }
 
 // ====== FIGURE ======
@@ -270,7 +440,7 @@ function setShape(fig, shape) {
   fig.ph1 = rnd(0, 6.28); fig.ph2 = rnd(0, 6.28); fig.ph3 = rnd(0, 6.28);
 }
 function createFig(post, key, hero, i) {
-  const color = hero ? SOLIDS[key].color : pick(PALETTE);
+  const color = colorFor(key, hero);
   const fig = { hero, key, post, i, s:0, state:'in', delay: hero ? i * 0.25 : 1 + Math.random() * 4,
     group:new THREE.Group(), geo:null, lines:null, points:null,
     lineMat:new THREE.LineBasicMaterial({ color, transparent:true, opacity:0, blending:THREE.AdditiveBlending }),
@@ -314,7 +484,7 @@ function morphFigure(fig) {
     const used = usedPosts(), free = posts.filter(p => !used.has(p));
     if (free.length) fig.post = pick(free);
   }
-  const col = pick(PALETTE);
+  const col = colorFor(fig.key, false);
   fig.lineMat.color.set(col); fig.aura.material.color.set(col);
   setShape(fig, makeShape(pick(KEYS), false));
   fig.state = 'in'; fig.s = 0;
@@ -443,6 +613,21 @@ function updateFocus() {
 }
 focusEl.onclick = () => { if (focusFig) openReader(focusFig.post); };
 
+function setEnv(name) {
+  env = name;
+  const on = name === 'alch';
+  synth.visible = !on; alch.visible = on;
+  scene.fog.density = on ? 0.012 : 0.010;
+  if (!on) { scene.fog.color.set(0xc7306f); stageEl.textContent = ''; stageName = ''; }
+  document.getElementById('env').textContent = on ? '◐ ALCHEMICO' : '◐ SYNTHWAVE';
+  figs.forEach(f => {
+    const c = colorFor(f.key, f.hero);
+    f.lineMat.color.set(c); f.aura.material.color.set(c);
+    if (f.ring) f.ring.material.color.set(c);
+  });
+}
+document.getElementById('env').onclick = () => setEnv(env === 'alch' ? 'synth' : 'alch');
+
 // ====== LOOP ======
 const countEl = document.getElementById('count');
 let T = 0, last = performance.now(), morphTimer = 6, frame = 0;
@@ -450,6 +635,7 @@ function animate(now) {
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   T += dt; idle += dt; frame++;
+  if (env === 'alch') updateAlch(T, dt);
 
   if (mode !== 'orbit') {
     theta += vTheta; phi = clamp(phi + vPhi, 0.25, PHI_MAX); vTheta *= 0.94; vPhi *= 0.94;
@@ -495,6 +681,7 @@ addEventListener('resize', () => {
 });
 
 // ====== AVVIO ======
+setEnv('alch');
 requestAnimationFrame(animate);
 loadPosts().then(list => {
   if (!list.length) {
