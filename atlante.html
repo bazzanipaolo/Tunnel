@@ -2,32 +2,51 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Atlante 4D - produzionilibere</title>
 <style>
-  html, body { margin:0; height:100%; background:#14042b; overflow:hidden;
-    font-family:'Courier New', monospace; color:#ffd6f7; }
-  canvas { display:block; touch-action:none; user-select:none; }
+  html, body { margin:0; height:100%; background:#14042b; overflow:hidden; overscroll-behavior:none;
+    font-family:'Courier New', monospace; color:#ffd6f7; -webkit-tap-highlight-color:transparent;
+    -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  canvas { display:block; touch-action:none; }
+  button { font-family:inherit; }
   #hud { position:fixed; top:12px; left:16px; pointer-events:none; text-shadow:0 0 10px #ff3df2; }
   #hud h1 { margin:0; font-size:clamp(15px,4.6vw,22px); letter-spacing:3px; font-weight:normal; color:#fff; }
   #hud small { display:block; margin-top:5px; font-size:11px; letter-spacing:3px; color:#00f0ff; text-shadow:0 0 8px #00f0ff; }
-  #more { position:fixed; top:12px; right:12px; font:inherit; font-size:12px; letter-spacing:2px; color:#fff;
-    background:linear-gradient(90deg,#ff3df2,#7a3dff); border:0; padding:9px 12px; cursor:pointer;
+  #astro { position:fixed; top:68px; left:14px; display:flex; gap:9px; align-items:flex-start; pointer-events:none;
+    text-shadow:0 0 8px #000, 0 0 3px #000; }
+  #moonc { width:72px; height:72px; flex:none; }
+  #ptxt { font-size:11px; line-height:1.55; letter-spacing:1px; max-width:62vw; }
+  #ptxt .a { color:#fff; } #ptxt .b { color:#00f0ff; }
+  #eclL { margin-top:4px; font-weight:bold; letter-spacing:2px; color:#ffb4f3; }
+  #eclL.on { color:#ffd76a; text-shadow:0 0 10px #ff9d00, 0 0 3px #000; }
+  #more { position:fixed; top:12px; right:12px; font-size:12px; letter-spacing:2px; color:#fff;
+    background:linear-gradient(90deg,#ff3df2,#7a3dff); border:0; padding:10px 12px; cursor:pointer;
     box-shadow:0 0 16px #ff3df2aa; }
   #cross { position:fixed; left:50%; top:50%; width:26px; height:26px; margin:-13px 0 0 -13px;
-    border:1px solid rgba(255,255,255,.35); border-radius:50%; pointer-events:none; }
-  #focus { position:fixed; left:50%; bottom:86px; transform:translateX(-50%); max-width:86vw; display:none;
-    font:inherit; font-size:13px; letter-spacing:1px; color:#fff; text-align:center; cursor:pointer;
-    background:rgba(20,4,43,.78); border:1px solid #00f0ff; padding:9px 14px; box-shadow:0 0 14px #00f0ff77; }
-  #focus .k { display:block; font-size:10px; letter-spacing:3px; color:#00f0ff; margin-bottom:3px; }
-  #ctrl { position:fixed; bottom:40px; left:0; width:100%; display:flex; justify-content:center;
-    align-items:center; gap:12px; font-size:12px; letter-spacing:2px; pointer-events:none; }
-  #ctrl label { pointer-events:auto; }
-  #ctrl input { width:30vw; max-width:200px; accent-color:#ff3df2; vertical-align:middle; }
-  #ctrl button { pointer-events:auto; font:inherit; font-size:11px; letter-spacing:2px; color:#fff; background:rgba(20,4,43,.6);
-    border:1px solid #ffd76a; padding:7px 9px; cursor:pointer; box-shadow:0 0 10px #ffd76a66; }
-  #hint { position:fixed; bottom:13px; width:100%; text-align:center; font-size:10px; opacity:.75;
-    letter-spacing:2px; pointer-events:none; padding:0 12px; box-sizing:border-box; }
+    border:1px solid rgba(255,255,255,.3); border-radius:50%; pointer-events:none; }
+  #focus { position:fixed; right:8px; bottom:92px; width:38vw; max-width:180px; box-sizing:border-box; display:none;
+    font-size:10px; letter-spacing:0.5px; line-height:1.35; color:#fff; text-align:left; cursor:pointer;
+    background:rgba(20,4,43,.55); border:1px solid rgba(0,240,255,.7); padding:6px 8px; box-shadow:0 0 8px #00f0ff55; }
+  #focus .k { display:block; font-size:8px; letter-spacing:1.5px; color:#00f0ff; margin-bottom:2px; }
+  #focus .t { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  #focus .r { display:block; font-size:7.5px; letter-spacing:0.5px; color:#ffd76a; margin-top:3px; opacity:.85; }
+  #bar { position:fixed; bottom:34px; left:50%; transform:translateX(-50%); display:flex; gap:7px; z-index:5; }
+  .tb { min-width:46px; height:46px; padding:0 11px; font-size:12px; letter-spacing:1px; color:#fff; cursor:pointer;
+    background:rgba(20,4,43,.78); border:1px solid #ffd76a; box-shadow:0 0 10px #ffd76a55; }
+  .tb:active { background:#ffd76a; color:#14042b; }
+  #sheet { position:fixed; bottom:90px; left:50%; transform:translateX(-50%); width:min(520px,94vw); box-sizing:border-box;
+    display:none; z-index:6; padding:14px; background:rgba(20,4,43,.94); border:1px solid #ff3df2; box-shadow:0 0 24px #ff3df266; }
+  #sheet .row { display:flex; align-items:center; gap:10px; margin-bottom:12px; font-size:11px; letter-spacing:2px; }
+  #sheet .row span { width:118px; flex:none; color:#00f0ff; }
+  #sheet .row b { width:62px; text-align:right; flex:none; color:#fff; font-weight:normal; }
+  #sheet input[type=range] { flex:1; min-width:0; height:30px; accent-color:#ff3df2; }
+  #sheet .btns { display:flex; flex-wrap:wrap; gap:8px; }
+  #sheet .btns button { flex:1 1 44%; min-height:42px; font-size:11px; letter-spacing:1px; color:#fff; cursor:pointer;
+    background:transparent; border:1px solid #7a3dff; padding:6px; }
+  #sheet .btns button:active { background:#7a3dff; }
+  #hint { position:fixed; bottom:10px; width:100%; text-align:center; font-size:9.5px; opacity:.75;
+    letter-spacing:1.5px; pointer-events:none; padding:0 10px; box-sizing:border-box; }
   #versions { position:fixed; inset:0; display:none; align-items:center; justify-content:center;
     background:rgba(10,0,30,.82); z-index:30; }
   #vbox { position:relative; width:min(520px,92vw); max-height:88vh; overflow:auto; box-sizing:border-box;
@@ -39,31 +58,53 @@
   .v span { font-size:13px; line-height:1.5; opacity:.9; }
   a.v:hover, a.v:active { border-color:#ff3df2; background:rgba(255,61,242,.18); }
   .v.here { border-color:#00f0ff; opacity:.75; }
-  #vclose { position:absolute; top:8px; right:14px; cursor:pointer; color:#ff3df2; font-size:22px; }
+  #vclose { position:absolute; top:8px; right:14px; cursor:pointer; color:#ff3df2; font-size:22px; padding:6px; }
   #reader { position:fixed; inset:0; display:none; align-items:center; justify-content:center;
     background:rgba(10,0,30,.8); z-index:40; }
   #card { position:relative; width:min(760px,92vw); max-height:84vh; overflow:auto; box-sizing:border-box;
     background:#14042b; border:1px solid #ff3df2; box-shadow:0 0 30px #ff3df288, inset 0 0 30px #00f0ff22;
-    padding:26px 30px; color:#ffeefb; line-height:1.6; }
+    padding:26px 30px; color:#ffeefb; line-height:1.6; -webkit-user-select:text; user-select:text; }
   #card h2 { margin-top:0; color:#ff7ae9; text-shadow:0 0 10px #ff3df2; letter-spacing:2px; }
   #card img { max-width:100%; height:auto; }
   #card a { color:#00f0ff; }
-  #close { position:absolute; top:8px; right:14px; cursor:pointer; color:#ff3df2; font-size:22px; }
+  #close { position:absolute; top:8px; right:14px; cursor:pointer; color:#ff3df2; font-size:22px; padding:6px; }
 </style>
 </head>
 <body>
 <div id="hud"><h1>ＡＴＬＡＮＴＥ　４Ｄ</h1><small>SOLIDI PLATONICI <span id="count"></span><span id="stage"></span></small></div>
+<div id="astro">
+  <canvas id="moonc" width="144" height="144"></canvas>
+  <div id="ptxt"><div class="a" id="pL1"></div><div class="a" id="pL2"></div><div class="b" id="pL3"></div><div id="eclL"></div></div>
+</div>
 <button id="more">ALTRE DIMENSIONI</button>
 <div id="cross"></div>
 <button id="focus"></button>
-<div id="ctrl"><label>ROTAZIONE 4D <input id="w4" type="range" min="0" max="1.6" step="0.05" value="1"></label><button id="env">◐ ALCHEMICO</button></div>
-<div id="hint">TRASCINA PER GIRARE · PIZZICA PER ZOOM · TOCCA UN SOLIDO PER LEGGERE</div>
+
+<div id="sheet">
+  <div class="row"><span>TEMPO</span><input id="sTime" type="range" min="0" max="8" step="0.1" value="3"><b id="vTime">3.0 g/s</b></div>
+  <div class="row"><span>ROTAZIONE 4D</span><input id="w4" type="range" min="0" max="2.5" step="0.05" value="1"><b id="vW4">1.0x</b></div>
+  <div class="row"><span>ESTRUSIONE W</span><input id="sExt" type="range" min="0" max="1.5" step="0.05" value="1"><b id="vExt">1.0</b></div>
+  <div class="btns">
+    <button id="bSolar">☀ ECLISSE SOLARE ▸</button>
+    <button id="bLunar">☾ ECLISSE LUNARE ▸</button>
+    <button id="env">◐ ALCHEMICO</button>
+    <button id="bGeo">⌖ GEOMETRIA</button>
+    <button id="bReset">↺ RESET 4D</button>
+  </div>
+</div>
+<div id="bar">
+  <button class="tb" id="bMenu">☰</button>
+  <button class="tb" id="bPause">❚❚</button>
+  <button class="tb" id="bEcl">☀ ECLISSE</button>
+  <button class="tb" id="bView">◉ SISTEMA</button>
+</div>
+<div id="hint">1 DITO: GIRA · 2 DITA: ZOOM + ROTAZIONE 4D · TOCCO LUNGO: PAUSA · DOPPIO TOCCO: RESET</div>
 
 <div id="versions"><div id="vbox"><span id="vclose">✕</span>
   <h2>ALTRE DIMENSIONI</h2>
   <a class="v" href="https://bazzanipaolo.github.io/Tunnel/"><b>01 · TUNNEL</b><span>Un corridoio cyberpunk: i post sono appesi alle pareti e ti vengono incontro mentre avanzi.</span></a>
   <a class="v" href="https://bazzanipaolo.github.io/Tunnel/spazio.html"><b>02 · SPAZIO 4D</b><span>I post galleggiano a caso nel buio, si sovrappongono e li puoi spostare con le dita.</span></a>
-  <div class="v here"><b>03 · ATLANTE 4D</b><span>Sei qui: ogni post è un solido platonico che ruota in quattro dimensioni.</span></div>
+  <div class="v here"><b>03 · ATLANTE 4D</b><span>Sei qui: ogni post è un solido platonico che ruota in quattro dimensioni, con Sole, Terra e Luna al centro.</span></div>
 </div></div>
 <div id="reader"><div id="card"><span id="close">✕</span><div id="content"></div></div></div>
 
@@ -73,11 +114,17 @@
 const BLOG_URL = 'https://produzionilibere.blogspot.com';
 const MAX_POSTS = 200;   // quanti post pescare dal blog (Blogger ne dà al massimo 500)
 const MAX_FIGS = 45;     // quante figure al massimo nello spazio nello stesso momento
-
+const HERO_R = 16;       // raggio del cerchio dei cinque solidi platonici
+const CY = 3;            // altezza del centro del sistema
+const SIGIL_R = 56;      // raggio del cerchio di trasmutazione sul pavimento
+const TAU = Math.PI * 2;
 const PHI = (1 + Math.sqrt(5)) / 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const clamp01 = v => clamp(v, 0, 1);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const $ = id => document.getElementById(id);
+const buzz = ms => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} };
 
 // ---- GEOMETRIA ----
 const dist3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -102,6 +149,9 @@ const SOLIDS = {
 };
 const KEYS = ['tetra', 'cube', 'octa', 'dodeca', 'icosa'];
 const DUAL = { tetra:'tetra-', cube:'octa', octa:'cube', dodeca:'icosa', icosa:'dodeca' };
+// il prisma 4D di ogni solido platonico (il cubo diventa il tesseratto)
+const HYPER = { tetra:'PRISMA TETRAEDRICO', cube:'TESSERATTO', octa:'PRISMA OTTAEDRICO',
+                dodeca:'PRISMA DODECAEDRICO', icosa:'PRISMA ICOSAEDRICO' };
 
 function unit(V) {
   let m = 0; V.forEach(v => { m = Math.max(m, Math.hypot(v[0], v[1], v[2])); });
@@ -149,15 +199,24 @@ function spikes(V, E, k) {
 }
 function compound(V, E, key, s) {
   const dk = DUAL[key];
-  let W = dk === 'tetra-' ? V.map(v => [-v[0], -v[1], -v[2]]) : unit(SOLIDS[dk].v()).map(v => [v[0] * s, v[1] * s, v[2] * s]);
+  const W = dk === 'tetra-' ? V.map(v => [-v[0], -v[1], -v[2]]) : unit(SOLIDS[dk].v()).map(v => [v[0] * s, v[1] * s, v[2] * s]);
   const n = V.length;
   return { V: V.concat(W), E: E.concat(minDistEdges(W).map(([a, b]) => [a + n, b + n])) };
 }
-// figura "eroe" = solido platonico puro; altrimenti una figura derivata a caso
+// Solido "eroe": prisma 4D del solido platonico (due copie a w = +h e w = -h unite da spigoli).
+// Figura derivata: una trasformazione a caso del solido, con la quarta coordinata ricavata dalla forma.
+// w0 = quarta coordinata a estrusione 1: il cursore "Estrusione W" la scala.
 function makeShape(key, hero) {
   let V = unit(SOLIDS[key].v()), E = minDistEdges(V);
-  let label = SOLIDS[key].name;
-  if (!hero) {
+  let label = SOLIDS[key].name, w0;
+  if (hero) {
+    const n = V.length, h = dist3(V[E[0][0]], V[E[0][1]]) / 2, V0 = V, E0 = E;
+    V = V0.concat(V0);
+    E = E0.concat(E0.map(([a, b]) => [a + n, b + n]), V0.map((_, i) => [i, i + n]));
+    w0 = new Float32Array(2 * n);
+    for (let i = 0; i < n; i++) { w0[i] = h; w0[i + n] = -h; }
+    label += ' · ' + HYPER[key];
+  } else {
     const op = pick(['truncate', 'rectify', 'spikes', 'compound', 'truncate', 'rectify']);
     if (op === 'truncate') { ({ V, E } = truncate(V, E, rnd(0.25, 0.38))); label += ' TRONCATO'; }
     else if (op === 'rectify') { ({ V, E } = rectify(V, E)); label += ' RETTIFICATO'; }
@@ -169,8 +228,9 @@ function makeShape(key, hero) {
       V = unit(V.map(v => [v[0] + rnd(-j, j), v[1] + rnd(-j, j), v[2] + rnd(-j, j)]));
       label += ' DEFORMATO';
     }
+    w0 = Float32Array.from(V, v => 2 * (0.6 * v[0] * v[1] + 0.4 * v[1] * v[2]));
   }
-  return { V, E, label };
+  return { V, E, label, w0 };
 }
 // ---- FINE GEOMETRIA ----
 
@@ -179,7 +239,7 @@ const PALETTE = [0xff3df2, 0x00f0ff, 0xffe14d, 0xff7a3d, 0x9d7bff, 0xffffff];
 const COL_A = { tetra:0xff4a1c, cube:0xc79a45, octa:0xe9e4d0, dodeca:0xffd76a, icosa:0x7fb4d6 };
 const PALETTE_A = [0xffd76a, 0xe9e4d0, 0xd9803a, 0xc2281c, 0xffffff, 0xb8b8c8];
 
-// ====== SCENA: tramonto synthwave ======
+// ====== SCENA ======
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0xc7306f, 0.010);
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 800);
@@ -188,9 +248,10 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.body.appendChild(renderer.domElement);
 const canvas = renderer.domElement;
+const FLOOR_Y = -9;
 
+// ---- ambiente synthwave ----
 const synth = new THREE.Group(); scene.add(synth);
-// cielo a sfumature
 function skyCol(h) {
   const S = [[-1,[0.05,0.01,0.12]],[-0.02,[0.25,0.04,0.35]],[0,[1.0,0.62,0.28]],[0.08,[1.0,0.24,0.56]],
              [0.35,[0.42,0.06,0.55]],[1,[0.02,0.0,0.18]]];
@@ -209,8 +270,6 @@ const skyGeo = new THREE.SphereGeometry(500, 32, 64);
   skyGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
 }
 synth.add(new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ vertexColors:true, side:THREE.BackSide, fog:false, depthWrite:false })));
-
-// sole a strisce
 {
   const c = document.createElement('canvas'); c.width = c.height = 256;
   const x = c.getContext('2d');
@@ -224,7 +283,6 @@ synth.add(new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ vertexColors:true
   sun.position.set(0, 30, -380);
   synth.add(sun);
 }
-// stelle
 {
   const n = 500, a = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
@@ -234,8 +292,6 @@ synth.add(new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ vertexColors:true
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3));
   synth.add(new THREE.Points(g, new THREE.PointsMaterial({ color:0xffffff, size:2, sizeAttenuation:false, fog:false })));
 }
-// pavimento a griglia
-const FLOOR_Y = -9;
 {
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshBasicMaterial({ color:0x1a0538 }));
   plane.rotation.x = -Math.PI / 2; plane.position.y = FLOOR_Y - 0.02; synth.add(plane);
@@ -248,7 +304,7 @@ const alch = new THREE.Group(); scene.add(alch);
 let env = 'alch';
 const colorFor = (key, hero) => hero ? (env === 'alch' ? COL_A[key] : SOLIDS[key].color)
                                      : pick(env === 'alch' ? PALETTE_A : PALETTE);
-const stageEl = document.getElementById('stage');
+const stageEl = $('stage');
 
 // i quattro stadi della Grande Opera: il cielo li attraversa uno dopo l'altro
 const STAGES = [
@@ -266,7 +322,6 @@ const skyMat = new THREE.ShaderMaterial({
 });
 alch.add(new THREE.Mesh(new THREE.SphereGeometry(500, 32, 32), skyMat));
 
-// Sole e Luna: il Re e la Regina dell'alchimia
 function glowTexture(draw) {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   draw(c.getContext('2d')); return new THREE.CanvasTexture(c);
@@ -284,8 +339,6 @@ const sunS = new THREE.Sprite(new THREE.SpriteMaterial({ map:sunTex, fog:false, 
 sunS.scale.set(110, 110, 1); sunS.position.set(-250, 45, -300); alch.add(sunS);
 const moonS = new THREE.Sprite(new THREE.SpriteMaterial({ map:moonTex, fog:false, depthWrite:false, transparent:true }));
 moonS.scale.set(70, 70, 1); moonS.position.set(250, 70, 300); alch.add(moonS);
-
-// polvere d'oro nel cielo
 {
   const n = 400, a = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
@@ -295,14 +348,13 @@ moonS.scale.set(70, 70, 1); moonS.position.set(250, 70, 300); alch.add(moonS);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3));
   alch.add(new THREE.Points(g, new THREE.PointsMaterial({ color:0xffe9a8, size:2, sizeAttenuation:false, fog:false })));
 }
-
-// pavimento nero con il cerchio di trasmutazione
 {
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshBasicMaterial({ color:0x0a0405 }));
   plane.rotation.x = -Math.PI / 2; plane.position.y = FLOOR_Y - 0.02; alch.add(plane);
 }
+// cerchio di trasmutazione: il pentagramma ha i vertici sotto i cinque solidi
 function makeSigil() {
-  const S = 1024, C = S / 2, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const S = 1024, C = S / 2, PR = HERO_R * C / SIGIL_R, cv = document.createElement('canvas'); cv.width = cv.height = S;
   const x = cv.getContext('2d');
   x.strokeStyle = '#ffd76a'; x.fillStyle = '#ffd76a'; x.lineJoin = 'round'; x.shadowColor = '#ffb347'; x.shadowBlur = 8;
   const circ = (r, w) => { x.lineWidth = w; x.beginPath(); x.arc(C, C, r, 0, Math.PI * 2); x.stroke(); };
@@ -318,42 +370,38 @@ function makeSigil() {
       x.save(); x.translate(C, C); x.rotate(i * step); x.translate(0, -r); x.fillText(txt[i], 0, 0); x.restore();
     }
   };
-  const tri = (cx, cy, s, up, bar) => {   // simboli alchemici dei quattro elementi
+  const tri = (cx, cy, s, up, bar) => {
     const d = up ? -1 : 1; x.lineWidth = 3; x.beginPath();
     x.moveTo(cx, cy + d * s); x.lineTo(cx - s * 0.9, cy - d * s * 0.6); x.lineTo(cx + s * 0.9, cy - d * s * 0.6); x.closePath(); x.stroke();
     if (bar) { x.beginPath(); x.moveTo(cx - s * 0.55, cy); x.lineTo(cx + s * 0.55, cy); x.stroke(); }
   };
-  circ(505, 4); circ(470, 2); circ(440, 3); circ(300, 2); circ(280, 1.5); circ(96, 2);
+  circ(505, 4); circ(470, 2); circ(440, 3); circ(300, 2); circ(285, 1.5); circ(PR, 2);
   for (let i = 0; i < 72; i++) {
     const a = i * Math.PI / 36, r2 = i % 4 === 0 ? 456 : 450;
     x.lineWidth = 2; x.beginPath(); x.moveTo(C + 440 * Math.cos(a), C + 440 * Math.sin(a)); x.lineTo(C + r2 * Math.cos(a), C + r2 * Math.sin(a)); x.stroke();
   }
-  // motto VITRIOL e Solve et Coagula
   ringText('VISITA INTERIORA TERRAE RECTIFICANDO INVENIES OCCULTUM LAPIDEM · ', 455, 26);
   ringText('SOLVE · ET · COAGULA · SOLVE · ET · COAGULA · SOLVE · ET · COAGULA · ', 370, 30);
-  // sigillo a sei punte (fuoco + acqua) e pentagramma sotto i cinque solidi
-  poly(280, 3, -Math.PI / 2, Math.PI * 2 / 3, 3);
-  poly(280, 3, Math.PI / 2, Math.PI * 2 / 3, 3);
-  poly(96, 5, 0, Math.PI * 4 / 5, 3);
-  // i quattro elementi
-  tri(C, C - 190, 34, true, false);        // fuoco
-  tri(C + 190, C, 34, true, true);         // aria
-  tri(C, C + 190, 34, false, false);       // acqua
-  tri(C - 190, C, 34, false, true);        // terra
+  poly(285, 3, -Math.PI / 2, Math.PI * 2 / 3, 3);
+  poly(285, 3, Math.PI / 2, Math.PI * 2 / 3, 3);
+  poly(PR, 5, 0, Math.PI * 4 / 5, 3);
+  const q = 225, d45 = Math.SQRT1_2;
+  tri(C + q * d45, C - q * d45, 30, true, false);    // fuoco
+  tri(C + q * d45, C + q * d45, 30, true, true);     // aria
+  tri(C - q * d45, C + q * d45, 30, false, false);   // acqua
+  tri(C - q * d45, C - q * d45, 30, false, true);    // terra
   circ(14, 3); x.beginPath(); x.arc(C, C, 4, 0, Math.PI * 2); x.fill();
   const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t;
 }
 const sigilGroup = new THREE.Group(); sigilGroup.position.y = FLOOR_Y + 0.03; alch.add(sigilGroup);
 {
-  const m = new THREE.Mesh(new THREE.CircleGeometry(40, 64),
+  const m = new THREE.Mesh(new THREE.CircleGeometry(SIGIL_R, 64),
     new THREE.MeshBasicMaterial({ map:makeSigil(), transparent:true, depthWrite:false, blending:THREE.AdditiveBlending }));
   m.rotation.x = -Math.PI / 2; sigilGroup.add(m);
 }
-
-// faville che salgono dal cerchio, come dall'atanor
 const SP_N = 220, spPos = new Float32Array(SP_N * 3), spVel = new Float32Array(SP_N);
 function resetSpark(i, anyY) {
-  const a = rnd(0, Math.PI * 2), r = Math.sqrt(Math.random()) * 38;
+  const a = rnd(0, Math.PI * 2), r = Math.sqrt(Math.random()) * 50;
   spPos[i*3] = Math.cos(a) * r; spPos[i*3+1] = anyY ? rnd(FLOOR_Y, 22) : FLOOR_Y; spPos[i*3+2] = Math.sin(a) * r;
   spVel[i] = rnd(0.8, 2.4);
 }
@@ -362,11 +410,9 @@ const spGeo = new THREE.BufferGeometry(); spGeo.setAttribute('position', new THR
 spGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 200);
 alch.add(new THREE.Points(spGeo, new THREE.PointsMaterial({ color:0xffb347, size:2.5, sizeAttenuation:false,
   transparent:true, opacity:0.8, blending:THREE.AdditiveBlending })));
-
-// sette orbite planetarie = sette metalli
 const planets = [];
-[['PIOMBO', 0x6e6a7a, 52], ['STAGNO', 0xb7b7c9, 48], ['FERRO', 0xb23a2a, 44], ['ORO', 0xffd76a, 40],
- ['RAME', 0xd9803a, 36], ['MERCURIO', 0xb8c4d6, 33], ['ARGENTO', 0xdfe3ee, 30]].forEach(([name, col, R], i) => {
+[['PIOMBO', 0x6e6a7a, 74], ['STAGNO', 0xb7b7c9, 69], ['FERRO', 0xb23a2a, 64], ['ORO', 0xffd76a, 59],
+ ['RAME', 0xd9803a, 54], ['MERCURIO', 0xb8c4d6, 49], ['ARGENTO', 0xdfe3ee, 44]].forEach(([name, col, R], i) => {
   const og = new THREE.Group(); og.rotation.set(rnd(-0.35, 0.35), rnd(0, 6.28), rnd(-0.35, 0.35));
   const pts = []; for (let k = 0; k <= 128; k++) { const a = k / 128 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * R, 0, Math.sin(a) * R)); }
   og.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
@@ -375,14 +421,11 @@ const planets = [];
   og.add(p); alch.add(og);
   planets.push({ og, p, R, a0:rnd(0, 6.28), sp:0.22 / Math.pow(i + 1, 0.7) });
 });
-
-// Uroboro: il serpente che si morde la coda, anello del tempo
 const ouroGroup = new THREE.Group(); ouroGroup.rotation.x = 1.15; alch.add(ouroGroup);
-const ouro = new THREE.Mesh(new THREE.TorusGeometry(62, 0.8, 8, 140),
+const ouro = new THREE.Mesh(new THREE.TorusGeometry(80, 0.9, 8, 160),
   new THREE.MeshBasicMaterial({ color:0xffd76a, wireframe:true, transparent:true, opacity:0.4 }));
-const ouroHead = new THREE.Mesh(new THREE.ConeGeometry(2.2, 6, 8),
-  new THREE.MeshBasicMaterial({ color:0xffd76a, wireframe:true }));
-ouroHead.position.set(62, 0, 0); ouro.add(ouroHead); ouroGroup.add(ouro);
+const ouroHead = new THREE.Mesh(new THREE.ConeGeometry(2.6, 7, 8), new THREE.MeshBasicMaterial({ color:0xffd76a, wireframe:true }));
+ouroHead.position.set(80, 0, 0); ouro.add(ouroHead); ouroGroup.add(ouro);
 
 let stageName = '';
 function updateAlch(T, dt) {
@@ -397,7 +440,7 @@ function updateAlch(T, dt) {
   scene.fog.color.setRGB(hor[0] * 0.6, hor[1] * 0.6, hor[2] * 0.6, THREE.SRGBColorSpace);
   const name = k > 0.5 ? B.n : A.n;
   if (name !== stageName) { stageName = name; stageEl.textContent = ' · ' + name; }
-  sigilGroup.rotation.y = -T * 0.06;                 // il cerchio ruota insieme ai cinque solidi
+  sigilGroup.rotation.y = -T * 0.06;
   for (let i = 0; i < SP_N; i++) {
     spPos[i*3+1] += spVel[i] * dt; spPos[i*3] += Math.sin(T + i) * 0.25 * dt;
     if (spPos[i*3+1] > 22) resetSpark(i, false);
@@ -407,23 +450,275 @@ function updateAlch(T, dt) {
   ouro.rotation.z += 0.05 * dt;
 }
 
+// ====== SISTEMA SOLE - TERRA - LUNA ======
+// Scala e inclinazione dell'orbita lunare sono esagerate (40 gradi invece di 5,1) per rendere
+// visibili le eclissi: qui sono piu' frequenti che nella realta'. Le ombre sono calcolate con coni veri.
+// ---- ORRERY MATH ----
+const RS = 0.9, DE = 8.0, RE = 0.62, AM = 2.7, RM = 0.32;     // raggi e distanze (unita' di scena)
+const INC = 40 * Math.PI / 180;                                // inclinazione dell'orbita lunare
+const LE0 = 0.3, LM0 = 1.1, OM0 = 0.7;                         // posizioni iniziali (rad)
+// t in giorni. Sole nell'origine; piano dell'eclittica = piano XZ; asse y = nord.
+function bodies(t, E, M) {
+  const lam = LE0 + TAU * t / 365.256;
+  E.set(DE * Math.cos(lam), 0, -DE * Math.sin(lam));
+  const Om = OM0 - TAU * t / 6798.38;                          // i nodi lunari retrocedono in 18,6 anni
+  const u = LM0 + TAU * t / 27.3217 - Om;                      // argomento di latitudine
+  const ci = Math.cos(INC), si = Math.sin(INC), cO = Math.cos(Om), sO = Math.sin(Om), cu = Math.cos(u), su = Math.sin(u);
+  const X = cO * cu - sO * su * ci, Y = sO * cu + cO * su * ci, Z = su * si;
+  M.set(E.x + AM * X, E.y + AM * Z, E.z - AM * Y);
+  return Om;
+}
+const _a = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3();
+// Eclissi: distanza del centro dell'ombra rispetto ai coni di umbra e penombra
+function eclipseInfo(E, M, o) {
+  o.solar = null; o.lunar = null; o.sMag = 0; o.lMag = 0;
+  // solare: la Luna proietta il cono d'ombra sulla Terra
+  _a.copy(M).normalize(); const dSM = M.length();
+  _d.copy(E).sub(M); const s = _d.dot(_a);
+  if (s > 0) {
+    _e.copy(_d).addScaledVector(_a, -s); const dl = _e.length();
+    const U = RM - s * (RS - RM) / dSM, P = RM + s * (RS + RM) / dSM;
+    if (dl < RE + P) {
+      o.sMag = clamp01((RE + P - dl) / (RE + P));
+      o.solar = dl < RE ? (U > 0 ? 'TOTALE' : 'ANULARE') : 'PARZIALE';
+    }
+  }
+  // lunare: la Luna attraversa il cono d'ombra della Terra
+  _a.copy(E).normalize(); const dSE = E.length();
+  _d.copy(M).sub(E); const s2 = _d.dot(_a);
+  if (s2 > 0) {
+    _e.copy(_d).addScaledVector(_a, -s2); const dl2 = _e.length();
+    const U2 = RE - s2 * (RS - RE) / dSE, P2 = RE + s2 * (RS + RE) / dSE;
+    if (dl2 < P2 + RM) {
+      if (dl2 < U2 - RM) { o.lunar = 'TOTALE'; o.lMag = 1 + clamp01((U2 - RM - dl2) / U2) * 0.4; }
+      else if (dl2 < U2 + RM) { o.lunar = 'PARZIALE'; o.lMag = clamp01((U2 + RM - dl2) / (2 * RM)); }
+      else { o.lunar = 'PENOMBRALE'; o.lMag = 0.01 + 0.2 * clamp01((P2 + RM - dl2) / (P2 - U2 + 2 * RM)); }
+    }
+  }
+}
+// Fase lunare calcolata dai vettori: angolo di fase al centro della Luna, frazione illuminata,
+// elongazione eclittica, orientamento del lembo illuminato visto dalla Terra.
+function phaseInfo(E, M, o) {
+  _d.copy(E).sub(M).normalize();                   // Luna -> Terra
+  _a.copy(M).negate().normalize();                 // Luna -> Sole
+  o.cosA = clamp(_d.dot(_a), -1, 1);
+  o.alpha = Math.acos(o.cosA);                     // angolo di fase
+  o.k = (1 + o.cosA) / 2;                          // frazione illuminata
+  const lm = Math.atan2(-(M.z - E.z), M.x - E.x), ls = Math.atan2(E.z, -E.x);
+  const wax = Math.sin(lm - ls) > 0;                // la Luna e' a est del Sole: fase crescente
+  o.elong = wax ? Math.PI - o.alpha : TAU - (Math.PI - o.alpha);   // 0 nuova, 90 primo quarto, 180 piena, 270 ultimo quarto
+  _e.copy(M).sub(E).normalize();                   // direzione di vista Terra -> Luna
+  const dy = _e.y, ux = -_e.x * dy, uy = 1 - _e.y * dy, uz = -_e.z * dy, ul = Math.hypot(ux, uy, uz) || 1;
+  const Ux = ux / ul, Uy = uy / ul, Uz = uz / ul;  // "su" del cielo (nord eclittico)
+  const Rx = _e.y * Uz - _e.z * Uy, Ry = _e.z * Ux - _e.x * Uz, Rz = _e.x * Uy - _e.y * Ux;   // "destra"
+  const sx = _a.x * Rx + _a.y * Ry + _a.z * Rz, sy = _a.x * Ux + _a.y * Uy + _a.z * Uz;
+  o.phi = Math.atan2(-sy, sx);                     // verso del Sole nel disco lunare
+}
+function phaseName(e) {
+  const d = e * 180 / Math.PI;
+  if (d < 10 || d >= 350) return 'LUNA NUOVA';
+  if (d < 80) return 'FALCE CRESCENTE';
+  if (d < 100) return 'PRIMO QUARTO';
+  if (d < 170) return 'GIBBOSA CRESCENTE';
+  if (d < 190) return 'LUNA PIENA';
+  if (d < 260) return 'GIBBOSA CALANTE';
+  if (d < 280) return 'ULTIMO QUARTO';
+  return 'FALCE CALANTE';
+}
+// cerca la prossima eclissi (solare, lunare o qualsiasi) a partire dal giorno t0
+function findEclipse(kind, t0) {
+  const E = new THREE.Vector3(), M = new THREE.Vector3(), o = {};
+  const test = t => {
+    bodies(t, E, M); eclipseInfo(E, M, o);
+    const sOk = kind !== 'lunar' && o.solar, lOk = kind !== 'solar' && o.lunar && o.lunar !== 'PENOMBRALE';
+    return { on: !!(sOk || lOk), mag: Math.max(sOk ? o.sMag : 0, lOk ? o.lMag : 0), solar: sOk ? o.solar : null, lunar: lOk ? o.lunar : null };
+  };
+  let t = t0, r = test(t);
+  while (r.on && t < t0 + 40) { t += 0.2; r = test(t); }   // se siamo dentro un'eclissi, aspetta che finisca
+  const lim = t + 2500; let start = -1, best = null;
+  for (; t < lim; t += 0.2) {
+    r = test(t);
+    if (r.on) { if (start < 0) start = t; if (!best || r.mag > best.mag) best = { mag:r.mag, t, solar:r.solar, lunar:r.lunar }; }
+    else if (start >= 0) break;
+  }
+  if (!best) return null;
+  return { kind: best.solar ? 'SOLARE' : 'LUNARE', type: best.solar || best.lunar, start, peak: best.t };
+}
+// ---- FINE ORRERY MATH ----
+
+const orrery = new THREE.Group(); orrery.position.y = CY; scene.add(orrery);
+const geoGroup = new THREE.Group(); orrery.add(geoGroup);
+function rng(seed) {
+  return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+function earthTexture() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const g = c.getContext('2d'), r = rng(7);
+  g.fillStyle = '#1b4f9c'; g.fillRect(0, 0, 512, 256);
+  for (let i = 0; i < 26; i++) {
+    const cx = r() * 512, cy = 40 + r() * 176, n = 3 + Math.floor(r() * 4);
+    for (let k = 0; k < n; k++) {
+      g.fillStyle = r() < 0.3 ? '#8a7a3c' : '#2f7d3a'; g.beginPath();
+      g.ellipse(cx + (r() - .5) * 40, cy + (r() - .5) * 24, 10 + r() * 28, 6 + r() * 16, r() * 3, 0, TAU); g.fill();
+    }
+  }
+  g.fillStyle = '#f4f8ff'; g.fillRect(0, 0, 512, 14); g.fillRect(0, 242, 512, 14);
+  g.fillStyle = 'rgba(255,255,255,0.32)';
+  for (let i = 0; i < 40; i++) { g.beginPath(); g.ellipse(r() * 512, 20 + r() * 216, 14 + r() * 34, 3 + r() * 6, 0, 0, TAU); g.fill(); }
+  return new THREE.CanvasTexture(c);
+}
+function moonTexture() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const g = c.getContext('2d'), r = rng(21);
+  g.fillStyle = '#b3b0b8'; g.fillRect(0, 0, 256, 128);
+  g.fillStyle = 'rgba(70,68,82,0.55)';
+  for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(r() * 256, 20 + r() * 88, 12 + r() * 26, 8 + r() * 16, r() * 3, 0, TAU); g.fill(); }
+  for (let i = 0; i < 70; i++) {
+    const x = r() * 256, y = r() * 128, rad = 1.5 + r() * 5;
+    g.strokeStyle = 'rgba(60,58,70,0.6)'; g.lineWidth = 1; g.beginPath(); g.arc(x, y, rad, 0, TAU); g.stroke();
+    g.fillStyle = 'rgba(235,232,240,0.35)'; g.beginPath(); g.arc(x - rad * 0.3, y - rad * 0.3, rad * 0.6, 0, TAU); g.fill();
+  }
+  return new THREE.CanvasTexture(c);
+}
+// Terra e Luna sono illuminate dal Sole con un'ombra calcolata: il corpo che si interpone sfuma
+// da penombra a umbra con gli stessi coni usati per rilevare le eclissi.
+function planetMaterial(tex, occR, redU) {
+  return new THREE.ShaderMaterial({
+    uniforms:{ map:{ value:tex }, sunPos:{ value:new THREE.Vector3() }, sunR:{ value:RS },
+               ocPos:{ value:new THREE.Vector3() }, ocR:{ value:occR }, redU:{ value:redU } },
+    vertexShader:'varying vec3 vN; varying vec3 vW; varying vec2 vUv; void main(){ vUv = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader:'uniform sampler2D map; uniform vec3 sunPos; uniform float sunR; uniform vec3 ocPos; uniform float ocR; uniform float redU; varying vec3 vN; varying vec3 vW; varying vec2 vUv; void main(){ vec3 toS = sunPos - vW; float dS = length(toS); vec3 L = toS / dS; vec3 N = normalize(vN); float diff = max(dot(N, L), 0.0); diff = smoothstep(0.0, 0.25, diff) * 0.35 + diff * 0.65; vec3 po = ocPos - vW; float tca = dot(po, L); float sh = 1.0; if (tca > 0.0) { float h = length(po - L * tca); float dO = max(dS - tca, 0.001); float U = ocR - tca * (sunR - ocR) / dO; float P = ocR + tca * (sunR + ocR) / dO; sh = smoothstep(U, P, h); } vec3 base = texture2D(map, vUv).rgb; vec3 col = base * (0.06 + 1.05 * diff * sh); col += redU * (1.0 - sh) * diff * vec3(0.55, 0.12, 0.04) * base.r * 1.4; gl_FragColor = vec4(col, 1.0); }'
+  });
+}
+const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(RS, 32, 20), new THREE.MeshBasicMaterial({ color:0xffe7a0, fog:false }));
+orrery.add(sunMesh);
+{
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map:sunTex, fog:false, depthWrite:false, transparent:true, blending:THREE.AdditiveBlending }));
+  s.scale.set(RS * 9, RS * 9, 1); orrery.add(s);
+}
+const earthG = new THREE.Group(); orrery.add(earthG);
+const earthTilt = new THREE.Group(); earthTilt.rotation.z = 23.44 * Math.PI / 180; earthG.add(earthTilt);
+const eMat = planetMaterial(earthTexture(), RM, 0);
+const earthMesh = new THREE.Mesh(new THREE.SphereGeometry(RE, 48, 32), eMat); earthTilt.add(earthMesh);
+const mMat = planetMaterial(moonTexture(), RE, 1);
+const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(RM, 32, 24), mMat); orrery.add(moonMesh);
+
+// orbite, nodi, coni d'ombra e linee della geometria
+{
+  const pts = []; for (let k = 0; k <= 160; k++) { const a = k / 160 * TAU; pts.push(new THREE.Vector3(Math.cos(a) * DE, 0, Math.sin(a) * DE)); }
+  geoGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color:0x7aa7ff, transparent:true, opacity:0.4 })));
+}
+const moonRing = new THREE.Group(); geoGroup.add(moonRing);
+const ringPos = new Float32Array(97 * 3), ringGeo = new THREE.BufferGeometry();
+ringGeo.setAttribute('position', new THREE.BufferAttribute(ringPos, 3));
+ringGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 6);
+moonRing.add(new THREE.Line(ringGeo, new THREE.LineBasicMaterial({ color:0xffd9a0, transparent:true, opacity:0.5 })));
+const nodeA = new THREE.Mesh(new THREE.OctahedronGeometry(0.14), new THREE.MeshBasicMaterial({ color:0x00f0ff }));
+const nodeD = new THREE.Mesh(new THREE.OctahedronGeometry(0.14), new THREE.MeshBasicMaterial({ color:0xff3df2 }));
+moonRing.add(nodeA, nodeD);
+const Y_AXIS = new THREE.Vector3(0, 1, 0), coneGeo = new THREE.ConeGeometry(1, 1, 28, 1, true);
+const earthCone = new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({ color:0x7aa7ff, wireframe:true, transparent:true, opacity:0.28 }));
+const moonCone = new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({ color:0xffb347, wireframe:true, transparent:true, opacity:0.5 }));
+geoGroup.add(earthCone, moonCone);
+const lnPos = new Float32Array(18), lnGeo = new THREE.BufferGeometry();
+lnGeo.setAttribute('position', new THREE.BufferAttribute(lnPos, 3));
+lnGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 30);
+geoGroup.add(new THREE.LineSegments(lnGeo, new THREE.LineBasicMaterial({ color:0xffffff, transparent:true, opacity:0.32 })));
+
+function placeCone(mesh, base, dir, R, L) {
+  mesh.position.copy(base).addScaledVector(dir, L / 2);
+  mesh.quaternion.setFromUnitVectors(Y_AXIS, dir);
+  mesh.scale.set(R, L, R);
+}
+function updateMoonRing(Om) {
+  const ci = Math.cos(INC), si = Math.sin(INC), cO = Math.cos(Om), sO = Math.sin(Om);
+  for (let k = 0; k <= 96; k++) {
+    const u = k / 96 * TAU, cu = Math.cos(u), su = Math.sin(u);
+    ringPos[k*3] = AM * (cO * cu - sO * su * ci); ringPos[k*3+1] = AM * su * si; ringPos[k*3+2] = -AM * (sO * cu + cO * su * ci);
+  }
+  ringGeo.attributes.position.needsUpdate = true;
+  nodeA.position.set(AM * cO, 0, -AM * sO); nodeD.position.set(-AM * cO, 0, AM * sO);
+}
+
+// stato della simulazione
+let simT = 0, daysPerSec = 3, slow = 1, paused = false, eclActive = false, nextEcl = null;
+const oE = new THREE.Vector3(), oM = new THREE.Vector3(), tmpW = new THREE.Vector3(), tmpB = new THREE.Vector3();
+const ecl = {}, ph = {};
+{ const first = findEclipse('any', 40); simT = first ? Math.max(0, first.start - 38) : 0; }   // si parte poco prima di un'eclissi
+
+const mctx = $('moonc').getContext('2d');
+function drawMoonInset() {
+  const g = mctx, S = 144, R = 62, c = S / 2;
+  g.clearRect(0, 0, S, S);
+  g.save(); g.translate(c, c); g.rotate(ph.phi);               // il lato illuminato guarda il Sole
+  g.fillStyle = '#2b2740'; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fill();
+  g.fillStyle = '#f3efe0'; g.beginPath();
+  g.arc(0, 0, R, -Math.PI / 2, Math.PI / 2, false);            // semidisco illuminato
+  const ax = R * ph.cosA;                                      // semiasse del terminatore dalla geometria
+  for (let i = 0; i <= 40; i++) { const t = Math.PI - i / 40 * Math.PI; g.lineTo(-ax * Math.sin(t), -R * Math.cos(t)); }
+  g.closePath(); g.fill();
+  g.restore();
+  g.strokeStyle = 'rgba(255,215,106,0.8)'; g.lineWidth = 3; g.beginPath(); g.arc(c, c, R + 1, 0, TAU); g.stroke();
+}
+const pL1 = $('pL1'), pL2 = $('pL2'), pL3 = $('pL3'), eclL = $('eclL');
+const deg = r => Math.round(r * 180 / Math.PI);
+function updateAstro() {
+  pL1.textContent = 'GIORNO ' + simT.toFixed(1) + (paused ? ' · PAUSA' : '');
+  pL2.textContent = phaseName(ph.elong) + ' · ' + Math.round(ph.k * 100) + '%';
+  pL3.textContent = 'ELONG. ' + deg(ph.elong) + '° · FASE α ' + deg(ph.alpha) + '°';
+  if (ecl.solar || ecl.lunar) {
+    const txt = ecl.solar ? 'ECLISSE SOLARE ' + ecl.solar + ' · ' + Math.round(ecl.sMag * 100) + '%'
+                          : 'ECLISSE LUNARE ' + ecl.lunar + ' · ' + Math.round(Math.min(ecl.lMag, 1) * 100) + '%';
+    eclL.textContent = txt; eclL.className = 'on';
+  } else {
+    if (!nextEcl || simT > nextEcl.peak) nextEcl = findEclipse('any', simT);
+    eclL.className = '';
+    eclL.textContent = nextEcl ? 'PROSSIMA: ' + nextEcl.kind + ' ' + nextEcl.type + ' · TRA ' + Math.max(0, Math.round(nextEcl.start - simT)) + ' G' : '';
+  }
+}
+let lastEclOn = false;
+function updateOrrery(dtReal) {
+  const Om = bodies(simT, oE, oM);
+  earthG.position.copy(oE); moonMesh.position.copy(oM);
+  moonMesh.lookAt(tmpW.copy(oE).add(orrery.position));          // la Luna mostra sempre la stessa faccia
+  earthMesh.rotation.y += 0.9 * dtReal;
+  const sw = orrery.position;
+  eMat.uniforms.sunPos.value.copy(sw); eMat.uniforms.ocPos.value.copy(oM).add(sw);
+  mMat.uniforms.sunPos.value.copy(sw); mMat.uniforms.ocPos.value.copy(oE).add(sw);
+  moonRing.position.copy(oE); updateMoonRing(Om);
+  // coni d'ombra
+  tmpB.copy(oE).normalize();
+  placeCone(earthCone, oE, tmpB, RE, DE * RE / (RS - RE));
+  tmpW.copy(oM); const dSM = tmpW.length(); tmpW.normalize();
+  placeCone(moonCone, oM, tmpW, RM, RM * dSM / (RS - RM));
+  lnPos.set([0, 0, 0, oE.x, oE.y, oE.z, oE.x, oE.y, oE.z, oM.x, oM.y, oM.z, oM.x, oM.y, oM.z, 0, 0, 0]);
+  lnGeo.attributes.position.needsUpdate = true;
+  eclipseInfo(oE, oM, ecl); phaseInfo(oE, oM, ph);
+  eclActive = !!(ecl.solar || (ecl.lunar && ecl.lunar !== 'PENOMBRALE'));
+  if (eclActive && !lastEclOn) buzz(40);                         // vibrazione all'inizio di un'eclissi
+  lastEclOn = eclActive;
+}
+
 // ====== FIGURE ======
 const figs = [];
 let posts = [];
 const rings = [];
-const ringGeo = new THREE.RingGeometry(1.6, 1.85, 40);
+const ringGeo2 = new THREE.RingGeometry(1.6, 1.85, 40);
+const PL_NAMES = ['XY', 'XZ', 'YZ', 'XW', 'YW', 'ZW'];          // i sei piani di rotazione 4D
+const BASE_OM = [0.31, 0.23, 0.17, 0.29, 0.19, 0.13];
+const D4 = 2.1;                                                  // distanza dell'osservatore 4D (prospettiva forte)
+let userXW = 0, userYW = 0, rotMult = 1, extr = 1;
 
 function buildGeometry(shape, fig) {
-  const n = shape.V.length, base = new Float32Array(n * 4), pos = new Float32Array(n * 3);
-  shape.V.forEach((v, i) => {
-    base[i*4] = v[0]; base[i*4+1] = v[1]; base[i*4+2] = v[2];
-    base[i*4+3] = 0.6 * v[0] * v[1] + 0.4 * v[1] * v[2];   // quarta coordinata
-  });
+  const n = shape.V.length, base = new Float32Array(n * 3), pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  shape.V.forEach((v, i) => { base[i*3] = v[0]; base[i*3+1] = v[1]; base[i*3+2] = v[2]; });
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.setIndex(shape.E.flat());
-  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 4);
-  fig.base = base; fig.pos = pos; fig.n = n;
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 8);
+  fig.base = base; fig.w0 = shape.w0; fig.pos = pos; fig.colArr = col; fig.n = n;
   return geo;
 }
 function setShape(fig, shape) {
@@ -435,47 +730,67 @@ function setShape(fig, shape) {
     fig.points = new THREE.Points(fig.geo, fig.ptMat);
     fig.group.add(fig.lines, fig.points);
   } else { fig.lines.geometry = fig.geo; fig.points.geometry = fig.geo; }
-  fig.amp = fig.hero ? rnd(0.35, 0.55) : rnd(0.6, 1.1);
-  fig.sp1 = rnd(0.25, 0.6); fig.sp2 = rnd(0.2, 0.5); fig.sp3 = rnd(0.2, 0.5);
-  fig.ph1 = rnd(0, 6.28); fig.ph2 = rnd(0, 6.28); fig.ph3 = rnd(0, 6.28);
+  for (let k = 0; k < 6; k++) {
+    fig.ang[k] = rnd(0, TAU);
+    fig.om[k] = BASE_OM[k] * rnd(0.8, 1.25) * (fig.hero ? 1 : rnd(0.6, 1.1) * (Math.random() < 0.5 ? -1 : 1));
+  }
+}
+// colori: i vertici lontani nella quarta dimensione sono scuri, quelli vicini chiari
+function setFigColor(fig, hex) {
+  fig.col.set(hex);
+  const r = fig.col.r, g = fig.col.g, b = fig.col.b;
+  fig.fr = r * 0.2; fig.fg = g * 0.2; fig.fb = b * 0.28;
+  fig.nr = r + (1 - r) * 0.6; fig.ng = g + (1 - g) * 0.6; fig.nb = b + (1 - b) * 0.6;
+  fig.aura.material.color.set(hex);
+  if (fig.ring) fig.ring.material.color.set(hex);
 }
 function createFig(post, key, hero, i) {
-  const color = colorFor(key, hero);
   const fig = { hero, key, post, i, s:0, state:'in', delay: hero ? i * 0.25 : 1 + Math.random() * 4,
-    group:new THREE.Group(), geo:null, lines:null, points:null,
-    lineMat:new THREE.LineBasicMaterial({ color, transparent:true, opacity:0, blending:THREE.AdditiveBlending }),
-    ptMat:new THREE.PointsMaterial({ color:0xffffff, size:4, sizeAttenuation:false, transparent:true, opacity:0, blending:THREE.AdditiveBlending }),
-    aura:new THREE.Mesh(new THREE.SphereGeometry(1.25, 10, 8),
-      new THREE.MeshBasicMaterial({ color, transparent:true, opacity:0, depthWrite:false, blending:THREE.AdditiveBlending })),
-    spinX: rnd(-0.3, 0.3), spinY: rnd(0.1, 0.4) * (Math.random() < 0.5 ? -1 : 1),
-    size: hero ? 2.1 : rnd(0.8, 1.5), orbitR: rnd(13, 26), A0: rnd(0, 6.28),
+    group:new THREE.Group(), geo:null, lines:null, points:null, col:new THREE.Color(),
+    lineMat:new THREE.LineBasicMaterial({ vertexColors:true, transparent:true, opacity:0, blending:THREE.AdditiveBlending }),
+    ptMat:new THREE.PointsMaterial({ vertexColors:true, size:4, sizeAttenuation:false, transparent:true, opacity:0, blending:THREE.AdditiveBlending }),
+    aura:new THREE.Mesh(new THREE.SphereGeometry(hero ? 1.7 : 1.25, 10, 8),
+      new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:0, depthWrite:false, blending:THREE.AdditiveBlending })),
+    ang:new Float32Array(6), om:new Float32Array(6),
+    size: hero ? 2.0 : rnd(0.8, 1.5), orbitR: rnd(21, 36), A0: rnd(0, 6.28),
     oSp: rnd(0.015, 0.05) * (Math.random() < 0.5 ? -1 : 1), y: rnd(-4, 13), ph: rnd(0, 6.28) };
   setShape(fig, makeShape(key, hero));
   fig.aura.userData.fig = fig;
   fig.group.add(fig.aura); fig.group.scale.setScalar(0.001);
   scene.add(fig.group); figs.push(fig);
   if (hero) {
-    const r = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color, transparent:true, opacity:0.7, side:THREE.DoubleSide, blending:THREE.AdditiveBlending }));
-    r.rotation.x = -Math.PI / 2; r.position.y = FLOOR_Y + 0.05; scene.add(r); rings.push(r); fig.ring = r;
+    fig.ring = new THREE.Mesh(ringGeo2, new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:0.7, side:THREE.DoubleSide, blending:THREE.AdditiveBlending }));
+    fig.ring.rotation.x = -Math.PI / 2; fig.ring.position.y = FLOOR_Y + 0.05; scene.add(fig.ring); rings.push(fig.ring);
   }
+  setFigColor(fig, colorFor(key, hero));
   return fig;
 }
 
-function updateFig(fig, t, mult) {
-  const b = fig.base, p = fig.pos, n = fig.n;
-  const a1 = mult * fig.amp * Math.sin(t * fig.sp1 + fig.ph1);
-  const a2 = mult * fig.amp * 0.8 * Math.sin(t * fig.sp2 + fig.ph2);
-  const a3 = mult * fig.amp * 0.6 * Math.sin(t * fig.sp3 + fig.ph3);
-  const c1 = Math.cos(a1), s1 = Math.sin(a1), c2 = Math.cos(a2), s2 = Math.sin(a2), c3 = Math.cos(a3), s3 = Math.sin(a3);
+// Rotazione 4D effettiva: sei rotazioni di Givens nei piani XY, XZ, YZ, XW, YW, ZW,
+// poi proiezione prospettica dalla quarta dimensione sullo spazio 3D.
+function updateFig(fig) {
+  const b = fig.base, w0 = fig.w0, p = fig.pos, col = fig.colArr, n = fig.n;
+  const c0 = Math.cos(fig.ang[0]), s0 = Math.sin(fig.ang[0]), c1 = Math.cos(fig.ang[1]), s1 = Math.sin(fig.ang[1]);
+  const c2 = Math.cos(fig.ang[2]), s2 = Math.sin(fig.ang[2]);
+  const c3 = Math.cos(fig.ang[3] + userXW), s3 = Math.sin(fig.ang[3] + userXW);
+  const c4 = Math.cos(fig.ang[4] + userYW), s4 = Math.sin(fig.ang[4] + userYW);
+  const c5 = Math.cos(fig.ang[5]), s5 = Math.sin(fig.ang[5]);
+  const fr = fig.fr, fg = fig.fg, fb = fig.fb, dr = fig.nr - fr, dg = fig.ng - fg, db = fig.nb - fb;
   for (let i = 0; i < n; i++) {
-    let x = b[i*4], y = b[i*4+1], z = b[i*4+2], w = b[i*4+3];
-    let nx = x * c1 - w * s1; w = x * s1 + w * c1; x = nx;      // piano X-W (4D)
-    let ny = y * c2 - w * s2; w = y * s2 + w * c2; y = ny;      // piano Y-W (4D)
-    let nz = z * c3 - w * s3; w = z * s3 + w * c3; z = nz;      // piano Z-W (4D)
-    const f = 2.4 / Math.max(0.9, 2.4 - w);                      // proiezione 4D -> 3D
+    let x = b[i*3], y = b[i*3+1], z = b[i*3+2], w = w0[i] * extr, t;
+    t = x * c0 - y * s0; y = x * s0 + y * c0; x = t;             // XY
+    t = x * c1 - z * s1; z = x * s1 + z * c1; x = t;             // XZ
+    t = y * c2 - z * s2; z = y * s2 + z * c2; y = t;             // YZ
+    t = x * c3 - w * s3; w = x * s3 + w * c3; x = t;             // XW
+    t = y * c4 - w * s4; w = y * s4 + w * c4; y = t;             // YW
+    t = z * c5 - w * s5; w = z * s5 + w * c5; z = t;             // ZW
+    const f = D4 / Math.max(0.55, D4 - w);                       // proiezione 4D -> 3D
     p[i*3] = x * f; p[i*3+1] = y * f; p[i*3+2] = z * f;
+    const k = clamp01(0.5 + w * 0.42);                           // profondita' nella quarta dimensione
+    col[i*3] = fr + dr * k; col[i*3+1] = fg + dg * k; col[i*3+2] = fb + db * k;
   }
   fig.geo.attributes.position.needsUpdate = true;
+  fig.geo.attributes.color.needsUpdate = true;
 }
 
 function usedPosts() { return new Set(figs.map(f => f.post)); }
@@ -484,8 +799,7 @@ function morphFigure(fig) {
     const used = usedPosts(), free = posts.filter(p => !used.has(p));
     if (free.length) fig.post = pick(free);
   }
-  const col = colorFor(fig.key, false);
-  fig.lineMat.color.set(col); fig.aura.material.color.set(col);
+  setFigColor(fig, colorFor(fig.key, false));
   setShape(fig, makeShape(pick(KEYS), false));
   fig.state = 'in'; fig.s = 0;
 }
@@ -511,8 +825,7 @@ function loadPosts() {
 }
 
 // ====== LETTORE E MENU ======
-const reader = document.getElementById('reader'), content = document.getElementById('content');
-const versions = document.getElementById('versions');
+const reader = $('reader'), content = $('content'), versions = $('versions'), sheet = $('sheet');
 function readerOpen() { return reader.style.display === 'flex'; }
 function openReader(post) {
   content.innerHTML = '<h2>' + post.title + '</h2><small>' + post.date + '</small><hr style="border-color:#4a1d6e">' +
@@ -520,32 +833,53 @@ function openReader(post) {
   reader.style.display = 'flex';
 }
 function closeReader() { reader.style.display = 'none'; }
-document.getElementById('close').onclick = closeReader;
+$('close').onclick = closeReader;
 reader.addEventListener('click', e => { if (e.target === reader) closeReader(); });
-document.getElementById('more').onclick = () => { versions.style.display = 'flex'; };
-document.getElementById('vclose').onclick = () => { versions.style.display = 'none'; };
+$('more').onclick = () => { versions.style.display = 'flex'; };
+$('vclose').onclick = () => { versions.style.display = 'none'; };
 versions.addEventListener('click', e => { if (e.target === versions) versions.style.display = 'none'; });
-addEventListener('keydown', e => { if (e.key === 'Escape') { closeReader(); versions.style.display = 'none'; } });
 
-// ====== CAMERA E COMANDI ======
-let theta = 0.4, phi = 1.2, radius = innerWidth < innerHeight ? 36 : 27;
-let vTheta = 0, vPhi = 0, idle = 0, w4 = 1;
-const ptrs = new Map();
-let mode = null, moveDist = 0, downTime = 0, pinchDist = 0, tapX = 0, tapY = 0;
-const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+// ====== CAMERA E COMANDI TOUCH ======
+const VIEWS = [
+  { name:'SISTEMA', r: () => innerWidth < innerHeight ? 52 : 40 },
+  { name:'ORRERY',  r: () => innerWidth < innerHeight ? 24 : 17 },
+  { name:'TERRA',   r: () => 5.5 }
+];
+let viewIdx = 0, theta = 0.4, phi = 1.1, radius = VIEWS[0].r(), radiusGoal = radius;
+let vTheta = 0, vPhi = 0, idle = 0;
+const camLook = new THREE.Vector3(0, CY, 0), goalLook = new THREE.Vector3(0, CY, 0);
 const PHI_MAX = 1.65;
+function setView(i) {
+  viewIdx = i; radiusGoal = VIEWS[i].r(); $('bView').textContent = '◉ ' + VIEWS[i].name;
+}
+function resetView() { userXW = 0; userYW = 0; theta = 0.4; phi = 1.1; setView(0); }
+function togglePause() { paused = !paused; $('bPause').textContent = paused ? '▶' : '❚❚'; }
+
+const ptrs = new Map();
+let mode = null, moveDist = 0, downTime = 0, tapX = 0, tapY = 0, pinchDist = 0, midX = 0, midY = 0;
+let longTimer = null, longFired = false, lastTapT = 0, lastTapX = 0, lastTapY = 0;
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function clearLong() { if (longTimer) { clearTimeout(longTimer); longTimer = null; } }
 
 canvas.addEventListener('pointerdown', e => {
   canvas.setPointerCapture(e.pointerId);
   ptrs.set(e.pointerId, { x:e.clientX, y:e.clientY });
-  idle = 0;
-  if (ptrs.size === 2) {
-    mode = 'pinch';
-    const v = [...ptrs.values()]; pinchDist = Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y);
+  idle = 0; sheet.style.display = 'none';
+  if (ptrs.size === 2) {                        // due dita: zoom + rotazione 4D
+    clearLong(); mode = 'pinch';
+    const v = [...ptrs.values()];
+    pinchDist = Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y);
+    midX = (v[0].x + v[1].x) / 2; midY = (v[0].y + v[1].y) / 2;
     return;
   }
   if (ptrs.size > 2) return;
-  mode = 'orbit'; moveDist = 0; downTime = performance.now(); tapX = e.clientX; tapY = e.clientY; vTheta = 0; vPhi = 0;
+  mode = e.shiftKey ? 'w4' : 'orbit';           // con il mouse: Maiusc + trascina = rotazione 4D
+  moveDist = 0; downTime = performance.now(); tapX = e.clientX; tapY = e.clientY;
+  vTheta = 0; vPhi = 0; longFired = false; clearLong();
+  longTimer = setTimeout(() => {                // tocco lungo = pausa
+    longTimer = null;
+    if (moveDist < 8 && ptrs.size === 1) { longFired = true; togglePause(); buzz(25); }
+  }, 550);
 });
 canvas.addEventListener('pointermove', e => {
   const p = ptrs.get(e.pointerId); if (!p) return;
@@ -553,37 +887,75 @@ canvas.addEventListener('pointermove', e => {
   idle = 0;
   if (mode === 'pinch' && ptrs.size === 2) {
     const v = [...ptrs.values()], d = Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y);
-    if (pinchDist > 0 && d > 0) radius = clamp(radius * pinchDist / d, 8, 55);
-    pinchDist = d; return;
+    const mx = (v[0].x + v[1].x) / 2, my = (v[0].y + v[1].y) / 2;
+    if (pinchDist > 0 && d > 0) { radius = clamp(radius * pinchDist / d, 2.5, 70); radiusGoal = radius; }
+    userXW += (mx - midX) * 0.012; userYW += (my - midY) * 0.012;
+    pinchDist = d; midX = mx; midY = my; return;
   }
   moveDist += Math.abs(dx) + Math.abs(dy);
+  if (moveDist >= 8) clearLong();
   if (mode === 'orbit') {
     vTheta = -dx * 0.006; vPhi = -dy * 0.006;
     theta += vTheta; phi = clamp(phi + vPhi, 0.25, PHI_MAX);
-  }
+  } else if (mode === 'w4') { userXW += dx * 0.01; userYW += dy * 0.01; }
 });
 function endPtr(e) {
   if (!ptrs.has(e.pointerId)) return;
   ptrs.delete(e.pointerId);
   if (ptrs.size === 0) {
-    if (mode === 'orbit' && moveDist < 8 && performance.now() - downTime < 500) tapAt(tapX, tapY);
+    clearLong();
+    const wasTap = mode !== 'pinch' && moveDist < 8 && performance.now() - downTime < 500 && !longFired;
+    if (wasTap) tapAt(tapX, tapY);
     mode = null;
   }
 }
 canvas.addEventListener('pointerup', endPtr);
 canvas.addEventListener('pointercancel', endPtr);
-canvas.addEventListener('wheel', e => { radius = clamp(radius * (1 + e.deltaY * 0.001), 8, 55); }, { passive:true });
+canvas.addEventListener('wheel', e => { radius = clamp(radius * (1 + e.deltaY * 0.001), 2.5, 70); radiusGoal = radius; }, { passive:true });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 function tapAt(x, y) {
   ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
-  const hit = ray.intersectObjects(figs.filter(f => f.s > 0.5).map(f => f.aura))[0];
-  if (hit) openReader(hit.object.userData.fig.post);
+  const targets = figs.filter(f => f.s > 0.5).map(f => f.aura).concat([earthMesh, moonMesh, sunMesh]);
+  const hit = ray.intersectObjects(targets)[0];
+  if (hit) {
+    const f = hit.object.userData.fig;
+    if (f) { openReader(f.post); return; }
+    if (hit.object === sunMesh) { setView(1); return; }
+    setView(2); return;                          // Terra o Luna: vista ravvicinata
+  }
+  const now = performance.now();
+  if (now - lastTapT < 320 && Math.hypot(x - lastTapX, y - lastTapY) < 40) { resetView(); lastTapT = 0; }   // doppio tocco
+  else { lastTapT = now; lastTapX = x; lastTapY = y; }
 }
-document.getElementById('w4').oninput = e => { w4 = parseFloat(e.target.value); };
 
-// figura più vicina al centro dello schermo: compare il suo nome
-const focusEl = document.getElementById('focus');
+// pulsanti
+function jumpEclipse(kind) {
+  const r = findEclipse(kind, simT);
+  if (!r) return;
+  simT = Math.max(0, r.start - 1.2); nextEcl = null; slow = 1;
+  paused = false; $('bPause').textContent = '❚❚'; setView(2); buzz(15);
+  sheet.style.display = 'none';
+}
+$('bMenu').onclick = () => { sheet.style.display = sheet.style.display === 'block' ? 'none' : 'block'; };
+$('bPause').onclick = togglePause;
+$('bView').onclick = () => setView((viewIdx + 1) % VIEWS.length);
+$('bEcl').onclick = () => jumpEclipse('any');
+$('bSolar').onclick = () => jumpEclipse('solar');
+$('bLunar').onclick = () => jumpEclipse('lunar');
+$('bGeo').onclick = () => { geoGroup.visible = !geoGroup.visible; };
+$('bReset').onclick = () => { userXW = 0; userYW = 0; };
+$('sTime').oninput = e => { daysPerSec = parseFloat(e.target.value); $('vTime').textContent = daysPerSec.toFixed(1) + ' g/s'; };
+$('w4').oninput = e => { rotMult = parseFloat(e.target.value); $('vW4').textContent = rotMult.toFixed(1) + 'x'; };
+$('sExt').oninput = e => { extr = parseFloat(e.target.value); $('vExt').textContent = extr.toFixed(1); };
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeReader(); versions.style.display = 'none'; sheet.style.display = 'none'; }
+  if (e.key === ' ') { e.preventDefault(); togglePause(); }
+});
+
+// figura piu' vicina al centro dello schermo: compare il suo nome e i suoi angoli di rotazione
+const focusEl = $('focus');
 let focusFig = null;
 const tmpV = new THREE.Vector3(), camDir = new THREE.Vector3(), toF = new THREE.Vector3();
 function updateFocus() {
@@ -602,13 +974,16 @@ function updateFocus() {
   if (best !== focusFig || (best && focusEl.dataset.t !== best.label + best.post.title)) {
     focusFig = best;
     if (best) {
-      const k = best.hero ? SOLIDS[best.key].el + ' · ' + best.label : best.label;
-      focusEl.innerHTML = '<span class="k"></span><span class="t"></span>';
-      focusEl.firstChild.textContent = k;
-      focusEl.lastChild.textContent = best.post.title + ' ▸';
+      focusEl.innerHTML = '<span class="k"></span><span class="t"></span><span class="r"></span>';
+      focusEl.children[0].textContent = best.hero ? SOLIDS[best.key].el + ' · ' + best.label : best.label;
+      focusEl.children[1].textContent = best.post.title + ' ▸';
       focusEl.dataset.t = best.label + best.post.title;
       focusEl.style.display = 'block';
     } else { focusEl.style.display = 'none'; focusEl.dataset.t = ''; }
+  }
+  if (best) {
+    const a = k => { let v = best.ang[k] + (k === 3 ? userXW : k === 4 ? userYW : 0); v = ((v % TAU) + TAU) % TAU; return String(deg(v)).padStart(3, '0') + '°'; };
+    focusEl.children[2].textContent = PL_NAMES.map((n, k) => n + ' ' + a(k)).join(' · ');
   }
 }
 focusEl.onclick = () => { if (focusFig) openReader(focusFig.post); };
@@ -619,30 +994,38 @@ function setEnv(name) {
   synth.visible = !on; alch.visible = on;
   scene.fog.density = on ? 0.012 : 0.010;
   if (!on) { scene.fog.color.set(0xc7306f); stageEl.textContent = ''; stageName = ''; }
-  document.getElementById('env').textContent = on ? '◐ ALCHEMICO' : '◐ SYNTHWAVE';
-  figs.forEach(f => {
-    const c = colorFor(f.key, f.hero);
-    f.lineMat.color.set(c); f.aura.material.color.set(c);
-    if (f.ring) f.ring.material.color.set(c);
-  });
+  $('env').textContent = on ? '◐ ALCHEMICO' : '◐ SYNTHWAVE';
+  figs.forEach(f => setFigColor(f, colorFor(f.key, f.hero)));
 }
-document.getElementById('env').onclick = () => setEnv(env === 'alch' ? 'synth' : 'alch');
+$('env').onclick = () => setEnv(env === 'alch' ? 'synth' : 'alch');
 
 // ====== LOOP ======
-const countEl = document.getElementById('count');
+const countEl = $('count');
 let T = 0, last = performance.now(), morphTimer = 6, frame = 0;
 function animate(now) {
   requestAnimationFrame(animate);
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  T += dt; idle += dt; frame++;
+  const dtReal = clamp((now - last) / 1000, 0, 0.05); last = now;
+  const dt = paused ? 0 : dtReal;
+  T += dt; idle += dtReal; frame++;
   if (env === 'alch') updateAlch(T, dt);
 
-  if (mode !== 'orbit') {
-    theta += vTheta; phi = clamp(phi + vPhi, 0.25, PHI_MAX); vTheta *= 0.94; vPhi *= 0.94;
-  } else { vTheta *= 0.8; vPhi *= 0.8; }
-  if (ptrs.size === 0 && idle > 3) theta += 0.05 * dt;
-  camera.position.set(radius * Math.sin(phi) * Math.sin(theta), 3 + radius * Math.cos(phi) * 0.9, radius * Math.sin(phi) * Math.cos(theta));
-  camera.lookAt(0, 3, 0);
+  // tempo della simulazione: durante un'eclissi scatta la moviola
+  slow += ((eclActive ? 0.12 : 1) - slow) * Math.min(1, dtReal * 3);
+  simT += dt * daysPerSec * slow;
+  updateOrrery(dt);
+  if (frame % 2 === 0) drawMoonInset();
+  if (frame % 6 === 0) updateAstro();
+
+  // camera: orbita, inerzia, zoom e viste preimpostate
+  if (mode !== 'orbit') { theta += vTheta; phi = clamp(phi + vPhi, 0.25, PHI_MAX); vTheta *= 0.94; vPhi *= 0.94; }
+  else { vTheta *= 0.8; vPhi *= 0.8; }
+  if (ptrs.size === 0 && idle > 3 && viewIdx === 0) theta += 0.05 * dtReal;
+  if (viewIdx === 2) goalLook.copy(oE).add(orrery.position); else goalLook.set(0, CY, 0);
+  camLook.lerp(goalLook, viewIdx === 2 ? 0.2 : 0.08);
+  radius += (radiusGoal - radius) * 0.08;
+  camera.position.set(camLook.x + radius * Math.sin(phi) * Math.sin(theta), camLook.y + radius * Math.cos(phi),
+                      camLook.z + radius * Math.sin(phi) * Math.cos(theta));
+  camera.lookAt(camLook);
 
   morphTimer -= dt;
   if (morphTimer <= 0 && figs.length > 5) {
@@ -650,25 +1033,24 @@ function animate(now) {
     if (c.length) pick(c).state = 'out';
     morphTimer = rnd(3, 6);
   }
-
   for (const f of figs) {
     if (f.delay > 0) { f.delay -= dt; if (f.delay > 0) continue; }
     if (f.state === 'in') { f.s += dt / 1.2; if (f.s >= 1) { f.s = 1; f.state = 'live'; } }
     else if (f.state === 'out') { f.s -= dt / 0.9; if (f.s <= 0) { f.s = 0; morphFigure(f); } }
     const e = f.s * f.s * (3 - 2 * f.s);
     if (f.hero) {
-      const a = f.i * Math.PI * 2 / 5 + T * 0.06;
-      f.group.position.set(Math.cos(a) * 7.5, 2 + Math.sin(T * 0.5 + f.i) * 0.6, Math.sin(a) * 7.5);
+      const a = f.i * TAU / 5 + T * 0.06;
+      f.group.position.set(Math.cos(a) * HERO_R, CY - 1 + Math.sin(T * 0.5 + f.i) * 0.6, Math.sin(a) * HERO_R);
       f.ring.position.x = f.group.position.x; f.ring.position.z = f.group.position.z;
       f.ring.material.opacity = 0.7 * e;
     } else {
       const a = f.A0 + T * f.oSp;
       f.group.position.set(Math.cos(a) * f.orbitR, f.y + Math.sin(T * 0.4 + f.ph) * 0.8, Math.sin(a) * f.orbitR);
     }
-    f.group.rotation.x += f.spinX * dt; f.group.rotation.y += f.spinY * dt;
+    for (let k = 0; k < 6; k++) f.ang[k] += f.om[k] * rotMult * dt;
     f.group.scale.setScalar(Math.max(0.001, f.size * e));
     f.lineMat.opacity = e; f.ptMat.opacity = e; f.aura.material.opacity = 0.07 * e;
-    updateFig(f, T, w4);
+    updateFig(f);
   }
   if (frame % 6 === 0) updateFocus();
   const txt = figs.length ? ' · ' + figs.length + ' FIGURE / ' + posts.length + ' POST' : '';
@@ -678,10 +1060,12 @@ function animate(now) {
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  if (!ptrs.size) radiusGoal = VIEWS[viewIdx].r();
 });
 
 // ====== AVVIO ======
 setEnv('alch');
+setView(0);
 requestAnimationFrame(animate);
 loadPosts().then(list => {
   if (!list.length) {
@@ -689,7 +1073,7 @@ loadPosts().then(list => {
       html:'<p>Controlla che BLOG_URL punti al tuo blog Blogger.</p>' }];
   }
   posts = list;
-  // i 5 solidi platonici: i post più recenti
+  // i 5 solidi platonici: i post piu' recenti
   KEYS.forEach((k, i) => createFig(posts[i % posts.length], k, true, i));
   // figure derivate: gli altri post (o post a caso se sono pochi)
   const rest = posts.slice(5);
